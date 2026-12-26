@@ -64,7 +64,7 @@ PurchaseKeeper garde la trace de ce que vous achetez : l'objet, sa facture, ses 
 | L'appli | |
 |---|---|
 | Sécurité | Mot de passe, chiffrement, clé de secours |
-| Sauvegarde | Automatique à chaque démarrage, ou complète en un seul fichier |
+| Sauvegarde | Automatique à chaque démarrage, chaque semaine sur un autre disque, ou complète en un seul fichier |
 | Apparence | Claire, sombre ou comme Windows. L'interface grossit avec la fenêtre |
 | Langues | Français et anglais |
 | Mises à jour | Annoncées au démarrage, installées en un clic |
@@ -114,6 +114,8 @@ Cliquez sur un achat pour ouvrir sa fiche : détails, garantie et notes, photos 
 
 **Garanties** montre combien de temps chaque objet est encore couvert : 2 ans pour du neuf, 1 an pour de l'occasion, à partir de la livraison, ou plus si le magasin offre davantage. Si un objet tombe en panne, ouvrez un dossier dans **Dossiers SAV**.
 
+Dans **Réglages**, **Prévenir avant la fin** affiche une notification Windows 1 semaine, 1 mois ou 3 mois avant, même appli fermée. C'est éteint tant que vous n'avez pas choisi de délai.
+
 <p align="center"><img src="images/fr/garanties.webp" width="760" alt="Les garanties, triées par date de fin"></p>
 
 ### Voir ses dépenses
@@ -124,7 +126,7 @@ Cliquez sur un achat pour ouvrir sa fiche : détails, garantie et notes, photos 
 
 ### Sauvegarder
 
-Dans **Réglages**, cliquez sur **Sauvegarder** pour créer un seul fichier avec tout, et gardez-le sur un autre disque. **Restaurer** le remet en place : il faut le mot de passe que vous aviez en faisant la sauvegarde, ou sa clé de secours.
+Dans **Réglages**, **Copie sur un autre disque** fait une sauvegarde complète chaque semaine dans le dossier choisi, quand l'appli est ouverte et le disque branché. Les 8 dernières sont gardées. Vous pouvez aussi cliquer sur **Sauvegarder** pour créer un seul fichier avec tout. **Restaurer** le remet en place : il faut le mot de passe que vous aviez en faisant la sauvegarde, ou sa clé de secours.
 
 ### IA locale (facultatif)
 
@@ -137,6 +139,7 @@ Avec [Ollama](https://ollama.com) sur votre ordinateur, l'appli peut aussi propo
 - Elle peut aussi communiquer avec Ollama, sur votre ordinateur, si vous l'avez installé.
 - La base, les factures, les photos et les sauvegardes sont chiffrées (AES-256-GCM). La clé est protégée par votre mot de passe (Argon2id).
 - Le mot de passe n'est écrit nulle part.
+- Si vous activez la notification de garantie, les dates de fin de vos garanties sont gardées en clair dans `config.json`, sans nom ni prix : Windows affiche la notification avant que vous tapiez le mot de passe. PurchaseKeeper est aussi ajouté aux programmes lancés avec Windows.
 - Le journal des erreurs contient seulement le type d'erreur et son endroit dans le programme, jamais vos données.
 - Un export CSV ou Excel peut être lu par toute personne qui a le fichier, sauf si vous lui donnez un mot de passe.
 

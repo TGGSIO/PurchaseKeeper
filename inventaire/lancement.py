@@ -137,6 +137,9 @@ def _mettre_a_jour(exe: Path) -> None:
 
 def principal(arguments: list[str]) -> int:
     sys.excepthook = _erreur_imprevue
+    if "--alerte" in arguments:
+        from . import alerte_garantie
+        return alerte_garantie.executer()
     try:
         # Sans cela, Windows regroupe l'appli avec « Python » dans la barre des tâches.
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PurchaseKeeper")
@@ -195,6 +198,7 @@ def principal(arguments: list[str]) -> int:
     from .ui.ia import ServiceIA
     from .ui.maj import ServiceMaj
     from .ui.traitement import TraitementFactures
+    from .ui.veille import Veille
 
     # Le thème est connu avant le déverrouillage (réglage sans donnée, gardé dans config.json).
     theme.appliquer(appli, chemins.lire_config().get("theme", "sombre"))
@@ -203,6 +207,7 @@ def principal(arguments: list[str]) -> int:
     ctx.ia = ServiceIA(ctx)
     ctx.traitement = TraitementFactures(ctx)
     ctx.maj = ServiceMaj(ctx)
+    ctx.veille = Veille(ctx)
     fenetre = Fenetre(ctx)
     premier_deverrouillage = [True]
 
@@ -228,6 +233,7 @@ def principal(arguments: list[str]) -> int:
             verifier_sauvegarde_du_jour()
             if not autotest:
                 ctx.maj.au_demarrage()
+                QTimer.singleShot(3000, ctx.veille.demarrer)
 
     def verifier_sauvegarde_du_jour() -> None:
         from .base import verifier_sauvegarde

@@ -64,7 +64,7 @@ PurchaseKeeper keeps track of what you buy: the object, its invoice, its photos,
 | The app | |
 |---|---|
 | Security | Password, encryption, recovery key |
-| Backup | Automatic at each start, or complete in one file |
+| Backup | Automatic at each start, every week on another drive, or complete in one file |
 | Appearance | Light, dark or like Windows. The interface grows with the window |
 | Languages | English and French |
 | Updates | Announced when the app starts, installed in one click |
@@ -114,6 +114,8 @@ Click a purchase to open it: details, warranty and notes, photos and invoices.
 
 **Warranties** shows how long each object is still covered: 2 years for a new one, 1 year for a used one, counted from delivery, or longer if the shop gives more. If something breaks, open a repair file in **Repairs**.
 
+In **Settings**, **Tell me before they end** shows a Windows notification 1 week, 1 month or 3 months before, even if the app is closed. It is off until you choose a delay.
+
 <p align="center"><img src="docs/images/en/garanties.webp" width="760" alt="The warranties, sorted by end date"></p>
 
 ### See your spending
@@ -124,7 +126,7 @@ Click a purchase to open it: details, warranty and notes, photos and invoices.
 
 ### Back up
 
-In **Settings**, click **Back up** to create one file with everything, and keep it on another drive. **Restore** puts it back: you need the password you had when you made the backup, or its recovery key.
+In **Settings**, **Copy on another drive** makes a complete backup every week in the folder you choose, when the app is open and the drive is plugged in. The last 8 are kept. You can also click **Back up** to create one file with everything. **Restore** puts it back: you need the password you had when you made the backup, or its recovery key.
 
 ### Local AI (optional)
 
@@ -137,6 +139,7 @@ With [Ollama](https://ollama.com) on your computer, the app can also suggest the
 - It can also talk to Ollama, on your own computer, if you installed it.
 - The database, invoices, photos and backups are encrypted (AES-256-GCM). The key is protected by your password (Argon2id).
 - The password is not written anywhere.
+- If you turn on the warranty notification, the end dates of your warranties are kept unencrypted in `config.json`, without names or prices: Windows shows the notification before you type your password. It also adds PurchaseKeeper to the programs that start with Windows.
 - The error log only holds the type of error and its place in the program, never your data.
 - CSV and Excel exports can be read by anyone who has the file, unless you give them a password.
 

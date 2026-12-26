@@ -62,6 +62,7 @@ class Contexte(QObject):
         self.ia = None                 # tâches de l'IA locale (Ollama)
         self.traitement = None         # factures déposées : création automatique ou file « À vérifier »
         self.maj = None                # recherche et installation des mises à jour
+        self.veille = None             # sauvegarde sur un autre disque, alertes de fin de garantie
         self.fenetre: QWidget | None = None
         self.icone_systeme: QSystemTrayIcon | None = None
         self._taches: set[_Tache] = set()

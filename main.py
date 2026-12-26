@@ -1,6 +1,7 @@
 """PurchaseKeeper — point d'entrée.
 
 Options :
+  --alerte             prévient si une garantie se termine bientôt, puis s'arrête (lancé par Windows)
   --autotest <dossier> essai automatique de toute l'appli, avec captures d'écran et rapport
   --demo               données d'exemple (seulement avec la variable INVENTAIRE_DOSSIER, pour les essais)
 """

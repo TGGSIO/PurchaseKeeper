@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QHeaderView, QTableWidget, QTableWidgetItem, QWidget
 
-from ... import VERSION, chemins, echanges, langues, mise_a_jour, securite
+from ... import VERSION, alerte_garantie, chemins, copie_disque, echanges, langues, mise_a_jour, securite
 from ... import achats as achats_
 from ...factures import lecture
 from ...outils import decimal, lire_saisie, pluriel
@@ -25,6 +25,7 @@ from ..composants import (ChampChoix, Page, bouton, carte_liste, colonne, confir
 from ..controles import Groupe, Interrupteur, Repli
 from ..hote import supprimer_avec_annulation
 from ..maj import ServiceMaj
+from ..veille import Veille
 from .parametres_securite import CarteSecurite
 from ...langues import LANGUES, donnee, origine, tr
 
@@ -35,9 +36,11 @@ class PageParametres(Page):
     def construire(self) -> None:
         self._chargement = False
         self.disposition.setSpacing(26)
+        if self.ctx.veille is None:
+            self.ctx.veille = Veille(self.ctx)
         self.carte_securite = CarteSecurite(self.ctx)
-        for bloc in (self._groupe_general(), self._groupe_donnees(), self.carte_securite, self._groupe_ocr(),
-                     self._bloc_categories(), self._groupe_maj()):
+        for bloc in (self._groupe_general(), self._groupe_donnees(), self._groupe_garanties(), self.carte_securite,
+                     self._groupe_ocr(), self._bloc_categories(), self._groupe_maj()):
             self.disposition.addWidget(bloc)
 
     # --- groupes --------------------------------------------------------------------------
@@ -94,6 +97,14 @@ class PageParametres(Page):
         groupe.addRow(tr("Dossier des données"), bouton(tr("Changer de dossier…"), self._changer_dossier), aide=self.dossier)
         groupe.addRow(tr("Sauvegarde complète"), bouton(tr("Sauvegarder…"), self._sauvegarder, principal=True),
                       aide=tr("Un seul fichier ZIP avec la base, les photos et les factures"))
+        self.copie_etat = etiquette("", "aide", retour_ligne=True)
+        self.copie_choisir = bouton(tr("Choisir…"), self._choisir_copie)
+        self.copie_arreter = bouton(tr("Arrêter"), self._arreter_copie)
+        boutons = QWidget()
+        boutons.setLayout(rangee(self.copie_arreter, self.copie_choisir))
+        groupe.addRow(tr("Copie sur un autre disque"), boutons, aide=self.copie_etat)
+        self.ctx.veille.change.connect(self._afficher_copie)
+        self._afficher_copie()
         groupe.addRow(tr("Restaurer une sauvegarde"), bouton(tr("Restaurer…"), self._restaurer),
                       aide=tr("Remplace les données actuelles, qui sont mises de côté"))
         groupe.addRow(tr("Importer des achats"), bouton(tr("Importer…"), self._importer), aide=tr("Depuis un fichier CSV"))
@@ -102,6 +113,60 @@ class PageParametres(Page):
         return self._avec_note(groupe, self.etat_sauvegarde, self.sauvegardes, etiquette(
             tr("Avec le mot de passe activé, la sauvegarde complète est chiffrée : pour la restaurer, il faudra le mot de "
             "passe (ou la clé de secours) en vigueur au moment de la sauvegarde."), "aide", retour_ligne=True))
+
+    def _groupe_garanties(self) -> Groupe:
+        self.alerte = ChampChoix([(0, tr("Jamais")), (7, tr("1 semaine avant")), (30, tr("1 mois avant")),
+                                  (90, tr("3 mois avant"))])
+        self.alerte.currentIndexChanged.connect(self._changer_alerte)
+        groupe = Groupe(tr("Garanties"))
+        groupe.addRow(tr("Prévenir avant la fin"), self.alerte,
+                      aide=tr("Notification au démarrage de Windows, même appli fermée. Le nom de l'objet n'y figure pas."))
+        return groupe
+
+    def _changer_alerte(self) -> None:
+        if not self._chargement:
+            alerte_garantie.definir_delai(self.alerte.valeur(), self.ctx.veille.fins())
+
+    def _afficher_copie(self) -> None:
+        dossier, faite, veille = copie_disque.choisi(), copie_disque.derniere(), self.ctx.veille
+        niveau = "aide"
+        if dossier is None:
+            texte = tr("Chaque semaine, automatiquement. Protège vos données si ce disque tombe en panne.")
+        elif veille.en_cours:
+            texte = tr("Copie en cours…")
+        elif veille.erreur:
+            texte, niveau = tr("La dernière copie a échoué. Dossier : {0}", dossier), "rouge"
+        elif copie_disque.trouver() is None:
+            texte, niveau = tr("Disque non branché. Dossier : {0}", dossier), "orange"
+        elif faite is None:
+            texte = tr("Chaque semaine, dans {0}", dossier)
+        else:
+            texte = tr("Chaque semaine, dans {0}. Dernière : {1}", dossier, f"{faite:%d/%m/%Y}")
+        self.copie_etat.setText(texte)
+        definir_niveau(self.copie_etat, niveau)
+        self.copie_choisir.setText(tr("Choisir…") if dossier is None else tr("Changer…"))
+        self.copie_choisir.setEnabled(not veille.en_cours)
+        self.copie_arreter.setVisible(dossier is not None)
+
+    def _choisir_copie(self) -> None:
+        from ..choix_fichier import choisir_dossier
+        choisi = choisir_dossier(tr("Choisir un dossier sur un autre disque"), copie_disque.trouver())
+        if not choisi:
+            return
+        dossier = Path(choisi)
+        if dossier.resolve().is_relative_to(chemins.dossier_donnees().resolve()):
+            informer(self, "", tr("Choisissez un dossier en dehors de celui des données."), erreur=True)
+            return
+        if copie_disque.meme_disque(dossier) and not confirmer(
+                self, tr("Même disque"), tr("Ce dossier est sur le même disque que vos données. Si ce disque tombe en "
+                                            "panne, la copie sera perdue aussi."), tr("Utiliser quand même")):
+            return
+        self.ctx.veille.choisir(dossier)
+
+    def _arreter_copie(self) -> None:
+        if confirmer(self, tr("Copie sur un autre disque"),
+                     tr("Il n'y aura plus de copie automatique. Celles déjà faites restent sur le disque."), tr("Arrêter")):
+            self.ctx.veille.choisir(None)
 
     def _groupe_ocr(self) -> QWidget:
         self.ocr = etiquette("", "petit", retour_ligne=True)
@@ -166,6 +231,8 @@ class PageParametres(Page):
         self.paiement_defaut.definir(self.db.param("paiement_defaut", ""))
         self.lots.definir(self.db.param("lots_mode", "quantite"))
         self.maj_auto.setChecked(mise_a_jour.automatique())
+        self.alerte.definir(alerte_garantie.delai())
+        self._afficher_copie()
 
         categories = self.db.categories()
         self.categories.setRowCount(len(categories))

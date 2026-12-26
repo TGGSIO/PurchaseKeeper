@@ -278,14 +278,17 @@ def est_sauvegarde_chiffree(source: Path | str) -> bool:
         return False
 
 
-def sauvegarde_zip(cible: Path | str, db: Base | None = None) -> Path:
+def sauvegarde_zip(cible: Path | str, db: Base | None = None, base: bytes | None = None, coffre_=None) -> Path:
     """Sauvegarde complète : base de données, factures, photos et pièces jointes.
 
     Chiffrée si la sécurité est active ; sinon archive ZIP ordinaire (comme avant la version 1.6).
+    `base` et `coffre_` : base et clé déjà prises, pour travailler hors du fil principal.
     """
     cible = Path(cible)
     donnees = chemins.dossier_donnees()
-    c = securite.coffre()
+    c = coffre_ or securite.coffre()
+    if c is None and securite.configure(donnees):
+        raise securite.Verrouille                 # jamais de sauvegarde en clair d'une appli protégée
     if c is None:
         with tempfile.TemporaryDirectory() as tmp:
             copie = Path(tmp) / chemins.NOM_BASE
@@ -299,7 +302,9 @@ def sauvegarde_zip(cible: Path | str, db: Base | None = None) -> Path:
         return cible
 
     # Tout est assemblé en mémoire : rien de déchiffré n'est écrit sur le disque.
-    if db is not None and db.ouverte:
+    if base is not None:
+        pass
+    elif db is not None and db.ouverte:
         db.sauver()
         base = db.cx.serialize()
     else:
@@ -381,6 +386,18 @@ def _extraire(source: Path | str, tmp: Path, secret: str | None = None, coffre_=
                 if partie.parts[0] in DOSSIERS_SAUVEGARDES:
                     securite.ecrire_octets(tmp / partie, archive.read(nom))
     except zipfile.BadZipFile:
+        raise SauvegardeInvalide(tr("Ce fichier n'est pas une archive ZIP lisible.")) from None
+
+
+def controler_sauvegarde(source: Path | str, coffre_=None) -> None:
+    """Relit en entier une sauvegarde qu'on vient de faire, en mémoire : rien n'est écrit, même provisoirement."""
+    try:
+        archive = _ouvrir_chiffree(source, None, coffre_) if est_sauvegarde_chiffree(source) else zipfile.ZipFile(source)
+        with archive:
+            if archive.testzip() is not None:
+                raise SauvegardeInvalide(tr("Ce fichier n'est pas une archive ZIP lisible."))
+            _base_valide(archive.read(chemins.NOM_BASE))
+    except (zipfile.BadZipFile, KeyError):
         raise SauvegardeInvalide(tr("Ce fichier n'est pas une archive ZIP lisible.")) from None
 
 

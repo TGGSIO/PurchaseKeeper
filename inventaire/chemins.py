@@ -49,7 +49,11 @@ def lire_config() -> dict:
 
 
 def ecrire_config(config: dict) -> None:
-    _fichier_config().write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+    """Écrit à côté puis remplace : une coupure au mauvais moment ne fait jamais perdre les réglages."""
+    fichier = _fichier_config()
+    provisoire = fichier.with_name(f"{fichier.name}.{os.getpid()}.ecriture")
+    provisoire.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(provisoire, fichier)
 
 
 def dossier_donnees() -> Path:
