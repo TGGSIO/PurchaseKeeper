@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QHeaderView, QTableWidget, QTableWidgetItem, QWidget
 
-from ... import NOM_APPLI, VERSION, chemins, echanges, langues, securite
+from ... import VERSION, chemins, echanges, langues, mise_a_jour, securite
 from ... import achats as achats_
 from ...factures import lecture
 from ...outils import decimal, lire_saisie, pluriel
@@ -24,6 +24,7 @@ from ..composants import (ChampChoix, Page, bouton, carte_liste, colonne, confir
                           rangee)
 from ..controles import Groupe, Interrupteur, Repli
 from ..hote import supprimer_avec_annulation
+from ..maj import ServiceMaj
 from .parametres_securite import CarteSecurite
 from ...langues import LANGUES, donnee, origine, tr
 
@@ -36,11 +37,8 @@ class PageParametres(Page):
         self.disposition.setSpacing(26)
         self.carte_securite = CarteSecurite(self.ctx)
         for bloc in (self._groupe_general(), self._groupe_donnees(), self.carte_securite, self._groupe_ocr(),
-                     self._bloc_categories()):
+                     self._bloc_categories(), self._groupe_maj()):
             self.disposition.addWidget(bloc)
-        version = etiquette(tr("{0}, version {1}", NOM_APPLI, VERSION), "aide")
-        version.setContentsMargins(16, 0, 0, 0)
-        self.disposition.addWidget(version)
 
     # --- groupes --------------------------------------------------------------------------
 
@@ -129,6 +127,36 @@ class PageParametres(Page):
                       "dans la facture, pas de doublon. Chaque création automatique peut être annulée depuis la fiche de "
                       "l'achat."), "aide", retour_ligne=True))
 
+    def _groupe_maj(self) -> Groupe:
+        if self.ctx.maj is None:
+            self.ctx.maj = ServiceMaj(self.ctx)
+        maj = self.ctx.maj
+        self.maj_etat = etiquette("", "aide", retour_ligne=True)
+        self.maj_chercher = bouton(tr("Chercher"), lambda: maj.chercher())
+        self.maj_installer = bouton(tr("Installer"), maj.accepter, principal=True)
+        boutons = QWidget()
+        boutons.setLayout(rangee(self.maj_chercher, self.maj_installer))
+        self.maj_auto = Interrupteur(tr("Chercher à chaque démarrage"),
+                                     tr("L'appli demande à GitHub la dernière version. Vos données ne sont pas envoyées."))
+        self.maj_auto.toggled.connect(lambda actif: self._chargement or mise_a_jour.definir_automatique(actif))
+        groupe = Groupe(tr("Mises à jour"))
+        groupe.addRow(tr("Version {0}", VERSION), boutons, aide=self.maj_etat)
+        groupe.addRow("", self.maj_auto)
+        maj.change.connect(self._afficher_maj)
+        self._afficher_maj()
+        return groupe
+
+    def _afficher_maj(self) -> None:
+        maj = self.ctx.maj
+        self.maj_etat.setText(maj.texte)
+        self.maj_etat.setVisible(bool(maj.texte))
+        definir_niveau(self.maj_etat, maj.niveau)
+        self.maj_chercher.setVisible(maj.nouveaute is None)
+        self.maj_chercher.setEnabled(not maj.occupe)
+        self.maj_installer.setVisible(maj.nouveaute is not None)
+        self.maj_installer.setText(tr("Installer") if maj.installable else tr("Voir la page"))
+        self.maj_installer.setEnabled(not maj.installation)
+
     # --- affichage ------------------------------------------------------------------------
 
     def rafraichir(self) -> None:
@@ -137,6 +165,7 @@ class PageParametres(Page):
         self.mode_auto.setChecked(self.db.param_oui("factures_auto", True))
         self.paiement_defaut.definir(self.db.param("paiement_defaut", ""))
         self.lots.definir(self.db.param("lots_mode", "quantite"))
+        self.maj_auto.setChecked(mise_a_jour.automatique())
 
         categories = self.db.categories()
         self.categories.setRowCount(len(categories))

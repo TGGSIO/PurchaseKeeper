@@ -14,7 +14,7 @@ from PySide6.QtCore import QProcess, QThreadPool, QTimer, Qt
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
 
-from . import NOM_APPLI, VERSION, chemins, echanges, securite
+from . import NOM_APPLI, VERSION, chemins, echanges, mise_a_jour, securite
 from .base import Base, sauvegarde_auto
 from .langues import tr
 
@@ -119,6 +119,22 @@ def _relancer(instance: InstanceUnique) -> None:
     QApplication.instance().quit()
 
 
+def _mettre_a_jour(exe: Path) -> None:
+    """Tout est fermé : le nouveau fichier prend la place de l'appli, qui se relance. En cas d'échec, c'est l'ancienne
+    version qui se rouvre. Rien ne doit être importé après le remplacement (l'appli lit ses modules dans son .exe)."""
+    reussi = tr("Mise à jour terminée.")
+    rate = tr("La mise à jour n'a pas pu s'installer. L'appli est restée comme avant.")
+    try:
+        mise_a_jour.remplacer(exe)
+    except OSError as exc:
+        _journal(f"Mise à jour impossible ({type(exc).__name__})")
+        _message_au_prochain_demarrage(rate, "orange")
+    else:
+        _message_au_prochain_demarrage(reussi, "ok")
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    QProcess.startDetached(str(exe), [])
+
+
 def principal(arguments: list[str]) -> int:
     sys.excepthook = _erreur_imprevue
     try:
@@ -177,6 +193,7 @@ def principal(arguments: list[str]) -> int:
     from .ui.contexte import Contexte
     from .ui.fenetre import Fenetre, icone_appli
     from .ui.ia import ServiceIA
+    from .ui.maj import ServiceMaj
     from .ui.traitement import TraitementFactures
 
     # Le thème est connu avant le déverrouillage (réglage sans donnée, gardé dans config.json).
@@ -185,6 +202,7 @@ def principal(arguments: list[str]) -> int:
     ctx = Contexte(db)
     ctx.ia = ServiceIA(ctx)
     ctx.traitement = TraitementFactures(ctx)
+    ctx.maj = ServiceMaj(ctx)
     fenetre = Fenetre(ctx)
     premier_deverrouillage = [True]
 
@@ -208,6 +226,8 @@ def principal(arguments: list[str]) -> int:
                 chemins.ecrire_config(config)
                 fenetre.hote.message(attente.get("texte", ""), attente.get("niveau", "info"), duree=15000)
             verifier_sauvegarde_du_jour()
+            if not autotest:
+                ctx.maj.au_demarrage()
 
     def verifier_sauvegarde_du_jour() -> None:
         from .base import verifier_sauvegarde
@@ -259,6 +279,16 @@ def principal(arguments: list[str]) -> int:
     corbeille.vider()                                 # fichiers supprimés lors de la dernière session
     ctx.redemarrer.connect(lambda: (db.fermer(), securite.verrouiller(), _relancer(instance)))
     ctx.restaurer.connect(restaurer)
+    a_mettre_a_jour = []
+
+    def fermer_pour_mise_a_jour() -> None:
+        a_mettre_a_jour.append(Path(sys.executable))
+        db.fermer()                                   # derniers changements écrits (chiffrés)
+        securite.verrouiller()
+        instance.fermer()
+        appli.quit()
+
+    ctx.maj.pret.connect(fermer_pour_mise_a_jour)
     if db.ouverte:                                    # (sans sécurité : ne se produit plus qu'en tests)
         deverrouillee()
 
@@ -273,6 +303,9 @@ def principal(arguments: list[str]) -> int:
         securite.verrouiller()
         return code
 
+    if getattr(sys, "frozen", False):                 # restes d'une mise à jour
+        mise_a_jour.effacer(mise_a_jour.nouveau(Path(sys.executable)))
+        QTimer.singleShot(15000, lambda: mise_a_jour.effacer(mise_a_jour.ancien(Path(sys.executable))))
     instance.ecouter(fenetre.montrer)
     fenetre.show()
     code = appli.exec()
@@ -282,4 +315,6 @@ def principal(arguments: list[str]) -> int:
     except Exception:  # noqa: BLE001 - déjà fermée lors d'un redémarrage
         pass
     securite.verrouiller()            # clé effacée, copies déchiffrées temporaires supprimées
+    if a_mettre_a_jour:
+        _mettre_a_jour(a_mettre_a_jour[0])
     return code

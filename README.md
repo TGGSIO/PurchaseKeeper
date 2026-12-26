@@ -2,7 +2,7 @@
 
 <h1 align="center">PurchaseKeeper</h1>
 
-<p align="center">Drop an invoice, and the app files the purchase, its price and its warranty.<br>A free app for Windows. No account, nothing sent online. In English and French.</p>
+<p align="center">Drop an invoice, and the app files the purchase, its price and its warranty.<br>A free app for Windows. No account, your data stays on your computer. In English and French.</p>
 
 <p align="center">
   <a href="https://github.com/TGGSIO/PurchaseKeeper/releases/latest"><img src="docs/images/bouton-en.svg" height="46" alt="Download for Windows"></a>
@@ -67,6 +67,7 @@ PurchaseKeeper keeps track of what you buy: the object, its invoice, its photos,
 | Backup | Automatic at each start, or complete in one file |
 | Appearance | Light, dark or like Windows. The interface grows with the window |
 | Languages | English and French |
+| Updates | Announced when the app starts, installed in one click |
 
 ## Install
 
@@ -80,7 +81,13 @@ You need Windows 10 or 11 (64-bit).
 
 > **Keep your recovery key.** Without the password and without this key, nobody can open your data, not even the author of the app.
 
-**To update**, replace the file with the new one. **To uninstall**, delete it. Your data stays in its own folder: see [Where things are stored](#where-things-are-stored).
+**To uninstall**, delete the file. Your data stays in its own folder: see [Where things are stored](#where-things-are-stored).
+
+### Update
+
+The app looks for a new version each time it starts. Click **Install**: it closes, updates and opens again. If you click **Later**, it does not mention that version again for a week. You can also check in **Settings**, **Updates**, or turn the check off there. Your data does not change.
+
+Versions 3.2 and earlier do not have this: replace the file with the new one yourself, once.
 
 ## User guide
 
@@ -125,7 +132,9 @@ With [Ollama](https://ollama.com) on your computer, the app can also suggest the
 
 ## Privacy and security
 
-- The app sends nothing over the internet and collects nothing. The only program it talks to is Ollama, on your own computer, if you installed it.
+- Your purchases, invoices and photos are never sent anywhere, and the app collects nothing.
+- It goes online for one thing: asking GitHub for the latest version, and downloading it if you agree. Like any website, GitHub then sees your IP address. You can turn this off in **Settings**.
+- It can also talk to Ollama, on your own computer, if you installed it.
 - The database, invoices, photos and backups are encrypted (AES-256-GCM). The key is protected by your password (Argon2id).
 - The password is not written anywhere.
 - The error log only holds the type of error and its place in the program, never your data.
@@ -181,7 +190,7 @@ $env:INVENTAIRE_DOSSIER = "$env:TEMP\inventaire_essai"
 
 | Command | Result |
 |---|---|
-| `lancer_tests.bat` | Runs 378 tests, in temporary folders |
+| `lancer_tests.bat` | Runs 399 tests, in temporary folders |
 | `.venv\Scripts\python construire.py` | Runs the tests, builds the `.exe`, tries it, then puts it in `dist\` |
 | `.venv\Scripts\python outils\creer_factures_exemple.py` | Creates made-up invoices to try |
 

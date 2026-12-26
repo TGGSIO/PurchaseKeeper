@@ -2,7 +2,7 @@
 
 <h1 align="center">PurchaseKeeper</h1>
 
-<p align="center">Glissez une facture : l'appli range l'achat, son prix et sa garantie.<br>Une appli gratuite pour Windows. Sans compte, rien n'est envoyé en ligne. En français et en anglais.</p>
+<p align="center">Glissez une facture : l'appli range l'achat, son prix et sa garantie.<br>Une appli gratuite pour Windows. Sans compte, vos données restent sur votre ordinateur. En français et en anglais.</p>
 
 <p align="center">
   <a href="https://github.com/TGGSIO/PurchaseKeeper/releases/latest"><img src="images/bouton-fr.svg" height="46" alt="Télécharger pour Windows"></a>
@@ -67,6 +67,7 @@ PurchaseKeeper garde la trace de ce que vous achetez : l'objet, sa facture, ses 
 | Sauvegarde | Automatique à chaque démarrage, ou complète en un seul fichier |
 | Apparence | Claire, sombre ou comme Windows. L'interface grossit avec la fenêtre |
 | Langues | Français et anglais |
+| Mises à jour | Annoncées au démarrage, installées en un clic |
 
 ## Installer
 
@@ -80,7 +81,13 @@ Il faut Windows 10 ou 11 (64 bits).
 
 > **Gardez votre clé de secours.** Sans le mot de passe et sans cette clé, personne ne peut ouvrir vos données, pas même l'auteur de l'appli.
 
-**Pour mettre à jour**, remplacez le fichier par le nouveau. **Pour désinstaller**, supprimez-le. Vos données restent dans leur dossier : voir [Où sont mes données](#où-sont-mes-données).
+**Pour désinstaller**, supprimez le fichier. Vos données restent dans leur dossier : voir [Où sont mes données](#où-sont-mes-données).
+
+### Mettre à jour
+
+L'appli cherche une nouvelle version à chaque démarrage. Cliquez sur **Installer** : elle se ferme, se met à jour et se rouvre. Si vous cliquez sur **Plus tard**, elle ne reparle plus de cette version pendant une semaine. Vous pouvez aussi chercher dans **Réglages**, **Mises à jour**, ou y couper cette recherche. Vos données ne changent pas.
+
+Les versions 3.2 et plus anciennes ne savent pas le faire : remplacez vous-même le fichier par le nouveau, une seule fois.
 
 ## Mode d'emploi
 
@@ -125,7 +132,9 @@ Avec [Ollama](https://ollama.com) sur votre ordinateur, l'appli peut aussi propo
 
 ## Vie privée et sécurité
 
-- L'appli n'envoie rien sur Internet et ne collecte rien. Le seul programme avec lequel elle communique est Ollama, sur votre ordinateur, si vous l'avez installé.
+- Vos achats, factures et photos ne sont jamais envoyés, et l'appli ne collecte rien.
+- Elle se connecte à Internet pour une seule chose : demander à GitHub la dernière version, et la télécharger si vous êtes d'accord. Comme tout site, GitHub voit alors votre adresse IP. Vous pouvez couper cela dans **Réglages**.
+- Elle peut aussi communiquer avec Ollama, sur votre ordinateur, si vous l'avez installé.
 - La base, les factures, les photos et les sauvegardes sont chiffrées (AES-256-GCM). La clé est protégée par votre mot de passe (Argon2id).
 - Le mot de passe n'est écrit nulle part.
 - Le journal des erreurs contient seulement le type d'erreur et son endroit dans le programme, jamais vos données.
@@ -181,7 +190,7 @@ $env:INVENTAIRE_DOSSIER = "$env:TEMP\inventaire_essai"
 
 | Commande | Résultat |
 |---|---|
-| `lancer_tests.bat` | Lance 378 essais, dans des dossiers temporaires |
+| `lancer_tests.bat` | Lance 399 essais, dans des dossiers temporaires |
 | `.venv\Scripts\python construire.py` | Lance les essais, fabrique le `.exe`, l'essaie, puis le met dans `dist\` |
 | `.venv\Scripts\python outils\creer_factures_exemple.py` | Crée des factures inventées pour essayer |
 
