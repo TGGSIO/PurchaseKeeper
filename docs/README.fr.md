@@ -87,7 +87,7 @@ Il faut Windows 10 ou 11 (64 bits).
 
 L'appli cherche une nouvelle version à chaque démarrage. Cliquez sur **Installer** : elle se ferme, se met à jour et se rouvre. Si vous cliquez sur **Plus tard**, elle ne reparle plus de cette version pendant une semaine. Vous pouvez aussi chercher dans **Réglages**, **Mises à jour**, ou y couper cette recherche. Vos données ne changent pas.
 
-Les versions 3.2 et plus anciennes ne savent pas le faire : remplacez vous-même le fichier par le nouveau, une seule fois.
+Les versions 3.1 et plus anciennes, et la toute première 3.2.0, ne savent pas le faire : remplacez vous-même le fichier par le nouveau, une seule fois.
 
 ## Mode d'emploi
 

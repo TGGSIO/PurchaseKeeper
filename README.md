@@ -87,7 +87,7 @@ You need Windows 10 or 11 (64-bit).
 
 The app looks for a new version each time it starts. Click **Install**: it closes, updates and opens again. If you click **Later**, it does not mention that version again for a week. You can also check in **Settings**, **Updates**, or turn the check off there. Your data does not change.
 
-Versions 3.2 and earlier do not have this: replace the file with the new one yourself, once.
+Versions 3.1 and earlier, and the very first 3.2.0, do not have this: replace the file with the new one yourself, once.
 
 ## User guide
 
