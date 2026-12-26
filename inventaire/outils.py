@@ -1,0 +1,180 @@
+"""Petites fonctions communes : dates, montants, texte."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from datetime import date, datetime
+
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+        "septembre", "octobre", "novembre", "décembre"]
+MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
+               "sept.", "oct.", "nov.", "déc."]
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+
+_MOIS_TEXTE = {
+    "janvier": 1, "janv": 1, "jan": 1, "fevrier": 2, "fevr": 2, "fev": 2, "mars": 3, "avril": 4, "avr": 4,
+    "mai": 5, "juin": 6, "juillet": 7, "juil": 7, "juill": 7, "aout": 8, "aou": 8, "septembre": 9, "sept": 9, "sep": 9,
+    "octobre": 10, "oct": 10, "novembre": 11, "nov": 11, "decembre": 12, "dec": 12,
+    # Les factures de sites étrangers sont souvent en anglais.
+    "january": 1, "february": 2, "feb": 2, "march": 3, "mar": 3, "april": 4, "apr": 4, "may": 5,
+    "june": 6, "jun": 6, "july": 7, "jul": 7, "august": 8, "aug": 8, "september": 9,
+    "october": 10, "november": 11, "december": 12,
+}
+
+
+def sans_accents(texte: str) -> str:
+    """Minuscules sans accents, pour comparer et chercher."""
+    decompose = unicodedata.normalize("NFKD", texte or "")
+    return "".join(c for c in decompose if not unicodedata.combining(c)).lower()
+
+
+def euro(montant: float | None, decimales: bool = True) -> str:
+    """1234.5 -> « 1 234,50 € »."""
+    if montant is None:
+        return "—"
+    texte = f"{montant:,.2f}" if decimales else f"{montant:,.0f}"
+    return texte.replace(",", " ").replace(".", ",") + " €"
+
+
+def pourcent(valeur: float | None) -> str:
+    if valeur is None:
+        return "—"
+    return f"{valeur:+.0f} %".replace("-", "−")
+
+
+def en_date(valeur) -> date | None:
+    """Accepte une date, un texte ISO ou un texte libre (12/03/2024, 12 mars 2024...)."""
+    if valeur is None or valeur == "":
+        return None
+    if isinstance(valeur, datetime):
+        return valeur.date()
+    if isinstance(valeur, date):
+        return valeur
+    return lire_date(str(valeur))
+
+
+def iso(d: date | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def date_fr(valeur) -> str:
+    d = en_date(valeur)
+    return d.strftime("%d/%m/%Y") if d else "—"
+
+
+def date_longue(valeur) -> str:
+    d = en_date(valeur)
+    if not d:
+        return "—"
+    return f"{JOURS[d.weekday()]} {d.day} {MOIS[d.month - 1]} {d.year}"
+
+
+def _annee_4(annee: int) -> int:
+    if annee < 100:
+        return 2000 + annee if annee < 70 else 1900 + annee
+    return annee
+
+
+def _date_valide(annee: int, mois: int, jour: int) -> date | None:
+    try:
+        d = date(_annee_4(annee), mois, jour)
+    except ValueError:
+        return None
+    return d if 1990 <= d.year <= 2100 else None
+
+
+_RE_ISO = re.compile(r"(?<!\d)(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)")
+_RE_NUM = re.compile(r"(?<!\d)(\d{1,2})\s?[/.\-]\s?(\d{1,2})\s?[/.\-]\s?(\d{4}|\d{2})(?!\d)")
+# « 6 janv. 2026 », « 14 nov 2024 », « 1er sept. 2025 », et les espaces mangés par l'OCR (« 6 janv.2026 »).
+_RE_TEXTE = re.compile(r"(?<!\d)(\d{1,2})(?:er)?\s*([a-zéûôA-ZÉÛÔ]{3,9})\s*\.?\s*,?\s*(\d{4})(?!\d)")
+_RE_TEXTE_EN = re.compile(r"\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})(?!\d)")
+
+
+def trouver_dates(texte: str) -> list[tuple[int, date]]:
+    """Toutes les dates d'un texte, avec leur position, dans l'ordre d'apparition."""
+    trouvees: list[tuple[int, date]] = []
+    for m in _RE_ISO.finditer(texte):
+        d = _date_valide(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        if d:
+            trouvees.append((m.start(), d))
+    for m in _RE_NUM.finditer(texte):
+        d = _date_valide(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        if d:
+            trouvees.append((m.start(), d))
+    for m in _RE_TEXTE.finditer(texte):
+        mois = _MOIS_TEXTE.get(sans_accents(m.group(2)))
+        if mois:
+            d = _date_valide(int(m.group(3)), mois, int(m.group(1)))
+            if d:
+                trouvees.append((m.start(), d))
+    for m in _RE_TEXTE_EN.finditer(texte):
+        mois = _MOIS_TEXTE.get(sans_accents(m.group(1)))
+        if mois:
+            d = _date_valide(int(m.group(3)), mois, int(m.group(2)))
+            if d:
+                trouvees.append((m.start(), d))
+    trouvees.sort(key=lambda t: t[0])
+    # Une même date écrite « 2024-03-12 » peut être vue par deux motifs : on dédoublonne par position.
+    uniques, positions = [], set()
+    for pos, d in trouvees:
+        if pos not in positions:
+            positions.add(pos)
+            uniques.append((pos, d))
+    return uniques
+
+
+def lire_date(texte: str) -> date | None:
+    dates = trouver_dates(texte or "")
+    return dates[0][1] if dates else None
+
+
+_RE_MONTANT = re.compile(r"-?\d{1,3}(?:[   .,]?\d{3})*(?:[.,]\d{1,2})?")
+
+
+def lire_montant(texte) -> float | None:
+    """« 1 234,56 € », « 1,234.56 », « 12.5 » -> nombre. None si illisible."""
+    if texte is None:
+        return None
+    if isinstance(texte, (int, float)):
+        return float(texte)
+    t = str(texte).replace(" ", " ").replace(" ", " ").replace("−", "-").strip()
+    t = re.sub(r"[^\d,.\- ]", "", t).strip()
+    if not t or not re.search(r"\d", t):
+        return None
+    negatif = t.startswith("-")
+    t = t.replace("-", "").replace(" ", "")
+    virgule, point = t.rfind(","), t.rfind(".")
+    if virgule >= 0 and point >= 0:
+        # Le dernier séparateur est celui des décimales.
+        if virgule > point:
+            t = t.replace(".", "").replace(",", ".")
+        else:
+            t = t.replace(",", "")
+    elif virgule >= 0:
+        # « 1,234 » (milliers anglais) est rare en France : on lit une virgule décimale,
+        # sauf s'il y a plusieurs virgules.
+        if t.count(",") > 1:
+            t = t.replace(",", "")
+        else:
+            t = t.replace(",", ".")
+    elif point >= 0:
+        if t.count(".") > 1 or (len(t) - point - 1 == 3 and len(t) > 5):
+            t = t.replace(".", "")
+    try:
+        valeur = float(t)
+    except ValueError:
+        return None
+    return -valeur if negatif else valeur
+
+
+def pluriel(nombre: int, mot: str, mot_pluriel: str | None = None) -> str:
+    if abs(nombre) > 1:
+        return f"{nombre} {mot_pluriel or mot + 's'}"
+    return f"{nombre} {mot}"
+
+
+def nom_fichier_sur(nom: str, longueur: int = 80) -> str:
+    """Nom de fichier sans caractères interdits sous Windows."""
+    propre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", nom).strip(" .")
+    return (propre or "fichier")[:longueur]

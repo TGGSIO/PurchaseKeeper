@@ -1,0 +1,11 @@
+PySide6-Essentials>=6.8
+PyMuPDF==1.26.7
+tesserocr>=2.13
+openpyxl>=3.1
+requests>=2.31
+keyring>=25
+pytest>=8
+pyinstaller>=6.10
+cryptography>=46
+msoffcrypto-tool>=6.1
+pyzipper>=0.3.6

@@ -1,0 +1,283 @@
+"""Démarrage de l'appli : instance unique, sauvegarde automatique, fenêtre, services."""
+
+from __future__ import annotations
+
+import ctypes
+import getpass
+import os
+import sys
+import traceback
+from datetime import datetime
+from pathlib import Path
+
+from PySide6.QtCore import QProcess, QThreadPool, QTimer, Qt
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
+
+from . import NOM_APPLI, VERSION, chemins, echanges, securite
+from .base import Base, sauvegarde_auto
+
+NOM_INSTANCE = "InventaireDepenses-instance-"
+
+
+def _journal(texte: str) -> None:
+    try:
+        with open(chemins.dossier_base() / "journal.log", "a", encoding="utf-8") as f:
+            f.write(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {texte}\n")
+    except OSError:
+        pass
+
+
+def resume_erreur(type_, trace) -> str:
+    """Erreur décrite SANS son message ni les valeurs en jeu (qui peuvent contenir des données : nom d'un achat,
+    texte d'une facture, adresse...) : seulement le type d'erreur et les endroits du programme concernés."""
+    lieux = [f"{Path(f.filename).name}:{f.lineno} ({f.name})" for f in traceback.extract_tb(trace)][-6:]
+    return f"{type_.__name__} — " + " <- ".join(reversed(lieux))
+
+
+def _erreur_imprevue(type_, valeur, trace) -> None:
+    """Une erreur non prévue est notée dans le journal et signalée par un message dans l'appli
+    (jamais une fenêtre séparée), au lieu de disparaître en silence. Ni le journal ni le message ne
+    contiennent de données."""
+    from .securite import Verrouille
+    if issubclass(type_, Verrouille):
+        return              # une tâche s'est terminée pendant le verrouillage : elle sera refaite plus tard
+    _journal(resume_erreur(type_, trace))
+    from .ui.hote import message
+    message(f"Une erreur inattendue s'est produite ({type_.__name__}). L'appli continue de "
+            f"fonctionner ; l'endroit du problème est noté dans {chemins.dossier_base() / 'journal.log'}.", "rouge")
+
+
+def _message_au_prochain_demarrage(texte: str, niveau: str = "info") -> None:
+    """Message affiché dans l'appli au prochain démarrage (après une restauration, par exemple)."""
+    config = chemins.lire_config()
+    config["message_demarrage"] = {"texte": texte, "niveau": niveau}
+    chemins.ecrire_config(config)
+
+
+class FenetreErreur(QMainWindow):
+    """Seule fenêtre de l'appli quand la base ne peut pas être ouverte : le message, et « Quitter »."""
+
+    def __init__(self, texte: str):
+        super().__init__()
+        self.setWindowTitle(NOM_APPLI)
+        self.resize(640, 260)
+        label = QLabel(texte)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        quitter = QPushButton("Quitter")
+        quitter.clicked.connect(QApplication.instance().quit)
+        centre = QWidget()
+        disposition = QVBoxLayout(centre)
+        disposition.setContentsMargins(24, 24, 24, 24)
+        disposition.addWidget(label, 1)
+        disposition.addWidget(quitter, 0, Qt.AlignmentFlag.AlignRight)
+        self.setCentralWidget(centre)
+
+
+class InstanceUnique:
+    """Une seule appli à la fois : la seconde demande à la première de se montrer, puis s'arrête."""
+
+    def __init__(self):
+        utilisateur = "".join(c for c in getpass.getuser() if c.isalnum())
+        suffixe = "".join(c for c in os.environ.get(chemins.VAR_DOSSIER_TEST, "") if c.isalnum())[-24:]
+        self.nom = NOM_INSTANCE + utilisateur + suffixe
+        self.serveur: QLocalServer | None = None
+
+    def deja_lancee(self) -> bool:
+        prise = QLocalSocket()
+        prise.connectToServer(self.nom)
+        if prise.waitForConnected(400):
+            prise.write(b"montrer")
+            prise.flush()
+            prise.waitForBytesWritten(400)
+            prise.disconnectFromServer()
+            return True
+        return False
+
+    def ecouter(self, quand_appelee) -> None:
+        QLocalServer.removeServer(self.nom)
+        self.serveur = QLocalServer()
+        self.serveur.newConnection.connect(lambda: (self.serveur.nextPendingConnection(), quand_appelee()))
+        self.serveur.listen(self.nom)
+
+    def fermer(self) -> None:
+        if self.serveur is not None:
+            self.serveur.close()
+            self.serveur = None
+
+
+def _relancer(instance: InstanceUnique) -> None:
+    """Redémarre l'appli (après un changement de dossier ou une restauration)."""
+    instance.fermer()
+    if getattr(sys, "frozen", False):
+        QProcess.startDetached(sys.executable, [])
+    else:
+        QProcess.startDetached(sys.executable, [str(Path(__file__).resolve().parent.parent / "main.py")])
+    QApplication.instance().quit()
+
+
+def principal(arguments: list[str]) -> int:
+    sys.excepthook = _erreur_imprevue
+    try:
+        # Sans cela, Windows regroupe l'appli avec « Python » dans la barre des tâches.
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("InventaireDepenses")
+    except (AttributeError, OSError):
+        pass
+    appli = QApplication(sys.argv[:1])
+    appli.setApplicationName(NOM_APPLI)
+    appli.setApplicationDisplayName(NOM_APPLI)
+    appli.setApplicationVersion(VERSION)
+    appli.setQuitOnLastWindowClosed(False)
+
+    autotest = "--autotest" in arguments
+    if autotest:
+        # L'essai automatique n'écrit jamais dans le vrai coffre de mots de passe de Windows.
+        from . import coffre
+        coffre.utiliser_coffre_en_memoire()
+    instance = InstanceUnique()
+    if not autotest and instance.deja_lancee():
+        return 0
+
+    # Copies déchiffrées laissées par une session interrompue (coupure de courant...) : supprimées.
+    securite.nettoyer_temporaires(tous_les_processus=True)
+
+    # Sauvegarde automatique de la base à chaque démarrage (les 14 dernières sont gardées). Base chiffrée :
+    # la sauvegarde l'est aussi ; son intégrité est vérifiée dès que la clé est disponible (déverrouillage).
+    derniere_sauvegarde = None
+    try:
+        derniere_sauvegarde = sauvegarde_auto(chemins.chemin_base(), chemins.dossier_donnees() / "sauvegardes")
+    except Exception as exc:  # noqa: BLE001 - une sauvegarde ratée ne doit pas empêcher de démarrer
+        _journal(f"Sauvegarde automatique impossible ({type(exc).__name__})")
+
+    dossier = chemins.dossier_donnees()
+    if autotest and not securite.configure(dossier):
+        # Essai automatique du .exe (dossier de test) : coffre créé avec un mot de passe d'essai.
+        from . import autotest as essai
+        essai.creer_coffre_essai(dossier)
+    securisee = securite.configure(dossier)
+    try:
+        # Sécurité active : la base reste fermée jusqu'au mot de passe (écran de verrouillage dans la fenêtre).
+        db = Base(chemins.chemin_base(), ouvrir=False)
+        if not securisee and chemins.chemin_base().is_file() and securite.est_chiffre(chemins.chemin_base()):
+            raise RuntimeError("base chiffrée mais fichier « securite.json » absent")
+    except Exception as exc:  # noqa: BLE001
+        _journal(f"Ouverture de la base impossible ({type(exc).__name__})")
+        erreur = FenetreErreur(f"La base de données ne peut pas être ouverte :\n{exc}\n\n"
+                               f"Dossier : {chemins.dossier_donnees()}\nUne copie récente se trouve dans le "
+                               "sous-dossier « sauvegardes ».")
+        erreur.show()
+        appli.exec()
+        return 1
+
+    # Imports tardifs : l'interface n'est chargée qu'une fois la base ouverte.
+    from .ui import theme
+    from .ui.contexte import Contexte
+    from .ui.fenetre import Fenetre, icone_appli
+    from .ui.ia import ServiceIA
+    from .ui.traitement import TraitementFactures
+
+    # Le thème est connu avant le déverrouillage (réglage sans donnée, gardé dans config.json).
+    theme.appliquer(appli, chemins.lire_config().get("theme", "sombre"))
+    appli.setWindowIcon(icone_appli())
+    ctx = Contexte(db)
+    ctx.ia = ServiceIA(ctx)
+    ctx.traitement = TraitementFactures(ctx)
+    fenetre = Fenetre(ctx)
+    premier_deverrouillage = [True]
+
+    def deverrouillee() -> None:
+        """Après le mot de passe : thème, messages en attente, vérification de la sauvegarde."""
+        theme_choisi = db.param("theme", "sombre")
+        theme.appliquer(appli, theme_choisi)
+        config = chemins.lire_config()
+        if config.get("theme") != theme_choisi:
+            config["theme"] = theme_choisi
+            chemins.ecrire_config(config)
+        fenetre.appliquer_reglages()
+        if premier_deverrouillage[0]:
+            premier_deverrouillage[0] = False
+            if "--demo" in arguments and os.environ.get(chemins.VAR_DOSSIER_TEST):
+                from . import demo
+                demo.remplir(db)
+                ctx.modifie.emit()
+            if "message_demarrage" in config:                 # message laissé par une restauration
+                attente = config.pop("message_demarrage")
+                chemins.ecrire_config(config)
+                fenetre.hote.message(attente.get("texte", ""), attente.get("niveau", "info"), duree=15000)
+            verifier_sauvegarde_du_jour()
+
+    def verifier_sauvegarde_du_jour() -> None:
+        from .base import verifier_sauvegarde
+        c = securite.coffre()
+        if derniere_sauvegarde is None or c is None or not securite.est_chiffre(derniere_sauvegarde):
+            return
+        if verifier_sauvegarde(derniere_sauvegarde, c):
+            fenetre.hote.message("Sauvegarde automatique du jour faite et vérifiée : elle est chiffrée et "
+                                 "s'ouvre correctement.", "ok")
+        else:
+            _journal("Sauvegarde automatique : vérification échouée")
+            fenetre.hote.message("La sauvegarde automatique du jour n'a pas passé la vérification. Faites une "
+                                 "sauvegarde complète dans Réglages > Données.", "rouge", duree=20000)
+
+    def verrouillee() -> None:
+        ctx.ia.annuler()
+
+    ctx.deverrouillage.connect(deverrouillee)
+    ctx.verrouillage.connect(verrouillee)
+
+    def restaurer(chemin: str, secret: str = "") -> None:
+        from .ui.hote import message
+        try:
+            echanges.verifier_zip(chemin, secret or None)
+        except echanges.SecretRequis:
+            message("Restauration impossible : cette sauvegarde est chiffrée, il faut son mot de passe.", "rouge")
+            return
+        except securite.MotDePasseIncorrect:
+            message("Restauration impossible : mot de passe ou clé de secours incorrect pour cette sauvegarde.",
+                    "rouge")
+            return
+        except echanges.SauvegardeInvalide as exc:
+            message(f"Restauration impossible : {exc}", "rouge")
+            return
+        verrouillee()
+        db.fermer()
+        try:
+            ancien = echanges.restaurer_zip(chemin, secret or None)
+            _message_au_prochain_demarrage(f"Restauration terminée : les données ont été restaurées. Les anciennes "
+                                           f"sont dans : {ancien}", "ok")
+        except Exception as exc:  # noqa: BLE001
+            _journal(f"Restauration impossible ({type(exc).__name__})")
+            _message_au_prochain_demarrage(f"La restauration a échoué ({type(exc).__name__}) : rien n'a été "
+                                           "remplacé.", "rouge")
+        securite.verrouiller()
+        _relancer(instance)
+
+    from . import corbeille
+    corbeille.vider()                                 # fichiers supprimés lors de la dernière session
+    ctx.redemarrer.connect(lambda: (db.fermer(), securite.verrouiller(), _relancer(instance)))
+    ctx.restaurer.connect(restaurer)
+    if db.ouverte:                                    # (sans sécurité : ne se produit plus qu'en tests)
+        deverrouillee()
+
+    if autotest:
+        from . import autotest as essai
+        sortie = Path(arguments[arguments.index("--autotest") + 1])
+        QTimer.singleShot(300, lambda: appli.exit(essai.lancer(appli, ctx, fenetre, sortie)))
+        code = appli.exec()
+        ctx.ia.annuler()
+        QThreadPool.globalInstance().waitForDone(5000)      # une tâche de fond ne doit pas finir après l'appli
+        db.fermer()
+        securite.verrouiller()
+        return code
+
+    instance.ecouter(fenetre.montrer)
+    fenetre.show()
+    code = appli.exec()
+    ctx.ia.annuler()                  # une tâche d'IA en cours aussi (rien n'avait encore été enregistré)
+    try:
+        db.fermer()                   # derniers changements écrits (chiffrés)
+    except Exception:  # noqa: BLE001 - déjà fermée lors d'un redémarrage
+        pass
+    securite.verrouiller()            # clé effacée, copies déchiffrées temporaires supprimées
+    return code
