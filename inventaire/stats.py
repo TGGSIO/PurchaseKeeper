@@ -12,6 +12,7 @@ from datetime import date, timedelta
 from . import achats
 from .base import Base
 from .regles import ajouter_mois
+from .langues import tr
 
 # Dépense nette d'un achat.
 NET = ("(COALESCE(a.prix_ttc, 0) - CASE WHEN a.retour_statut = 'rembourse' "
@@ -141,7 +142,7 @@ def budgets(db: Base, annee: int, mois: int) -> list[dict]:
     budget_global = db.param_nombre("budget_mensuel", 0)
     if budget_global > 0:
         depense = total(db, debut, fin)
-        resultat.append({"cle": "global", "nom": "Budget global", "depense": depense, "budget": budget_global,
+        resultat.append({"cle": "global", "nom": tr("Budget global"), "depense": depense, "budget": budget_global,
                          "pct": round(depense / budget_global * 100, 1),
                          "niveau": niveau_budget(depense, budget_global)})
     depenses = dict(par_categorie(db, debut, fin))

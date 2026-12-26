@@ -14,6 +14,7 @@ from pathlib import Path
 from .. import achats, colis
 from ..base import Base, maintenant
 from ..outils import date_fr, euro
+from ..langues import tr
 
 
 def empreinte(chemin: Path | str) -> str:
@@ -38,7 +39,7 @@ def chercher_doublons(db: Base, numero_facture: str = "", total: float | None = 
             return
         vues.add(ligne["id"])
         description = " · ".join(x for x in (
-            ligne["magasin"] or "magasin inconnu", date_fr(ligne["date_facture"]),
+            ligne["magasin"] or tr("magasin inconnu"), date_fr(ligne["date_facture"]),
             euro(ligne["total_ttc"]) if ligne["total_ttc"] is not None else "") if x)
         messages.append(f"{raison} : {description}")
 
@@ -46,14 +47,14 @@ def chercher_doublons(db: Base, numero_facture: str = "", total: float | None = 
                "LEFT JOIN magasins m ON m.id = f.magasin_id WHERE ")
     if empreinte_fichier:
         for l in db.tous(requete + "f.empreinte = ?", (empreinte_fichier,)):
-            ajouter(l, "Ce fichier a déjà été enregistré")
+            ajouter(l, tr("Ce fichier a déjà été enregistré"))
     numero = (numero_facture or "").strip()
     if numero:
         for l in db.tous(requete + "f.numero_facture = ? COLLATE NOCASE", (numero,)):
-            ajouter(l, f"Une facture porte déjà le numéro {numero}")
+            ajouter(l, tr("Une facture porte déjà le numéro {0}", numero))
     if total is not None and date_iso:
         for l in db.tous(requete + "f.date_facture = ? AND ABS(f.total_ttc - ?) < 0.005", (date_iso, total)):
-            ajouter(l, "Une facture du même montant et de la même date existe déjà")
+            ajouter(l, tr("Une facture du même montant et de la même date existe déjà"))
     return messages
 
 
@@ -153,11 +154,11 @@ def enregistrer(db: Base, saisie: Saisie) -> Resultat:
                 "titre_facture": l.nom.strip(), "categorie_id": l.categorie_id or saisie.categorie_id}))
     else:
         nom = saisie.nom_achat.strip() or (lignes[0].nom.strip() if lignes else "") \
-            or f"Achat {saisie.magasin}".strip()
+            or tr("Achat {0}", saisie.magasin).strip()
         prix = saisie.total if saisie.total is not None else (sum(l.prix or 0 for l in lignes) or None)
         notes = ""
         if len(lignes) > 1:
-            notes = "Articles de la facture :\n" + "\n".join(
+            notes = tr("Articles de la facture :\n") + "\n".join(
                 f"- {l.quantite} × {l.nom.strip()}" + (f" : {euro(l.prix)}" if l.prix is not None else "")
                 for l in lignes)
         categorie = saisie.categorie_id or next((l.categorie_id for l in lignes if l.categorie_id), None)

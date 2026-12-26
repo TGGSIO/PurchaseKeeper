@@ -33,17 +33,18 @@ from .pages.depenses import PageDepenses
 from .pages.factures import PageFactures
 from .pages.garanties import PageGaranties
 from .pages.parametres import PageParametres
+from ..langues import tr
 
 # (identifiant, libellé, icône, page)
 MENU = [
-    ("accueil", "Accueil", "accueil", PageAccueil),
-    ("achats", "Achats", "achats", PageAchats),
-    ("factures", "Factures", "factures", PageFactures),
-    ("garanties", "Garanties", "garanties", PageGaranties),
-    ("depenses", "Dépenses", "depenses", PageDepenses),
-    ("parametres", "Réglages", "parametres", PageParametres),
+    ("accueil", tr("Accueil"), "accueil", PageAccueil),
+    ("achats", tr("Achats"), "achats", PageAchats),
+    ("factures", tr("Factures"), "factures", PageFactures),
+    ("garanties", tr("Garanties"), "garanties", PageGaranties),
+    ("depenses", tr("Dépenses"), "depenses", PageDepenses),
+    ("parametres", tr("Réglages"), "parametres", PageParametres),
 ]
-THEMES = (("clair", "Clair"), ("sombre", "Sombre"), ("auto", "Automatique (suit Windows)"))
+THEMES = (("clair", tr("Clair")), ("sombre", tr("Sombre")), ("auto", tr("Automatique (suit Windows)")))
 
 # Une garantie « se termine bientôt » quand il lui reste moins de ce nombre de jours (comme avant).
 JOURS_BIENTOT = 90
@@ -144,7 +145,7 @@ class Inactivite(QObject):
     """Verrouillage automatique après un délai sans clavier ni souris (Réglages > Sécurité : 5, 15, 30 min
     ou jamais)."""
 
-    CHOIX = ((5, "5 minutes"), (15, "15 minutes"), (30, "30 minutes"), (0, "Jamais"))
+    CHOIX = ((5, tr("5 minutes")), (15, tr("15 minutes")), (30, tr("30 minutes")), (0, tr("Jamais")))
     au_clavier = False                 # vrai juste après Tab : le menu montre alors où l'on est
 
     def __init__(self, fenetre: "Fenetre"):
@@ -195,14 +196,14 @@ class EnTete(QWidget):
         super().__init__()
         self.fenetre = fenetre
         self.resume = etiquette("", "discret", retour_ligne=True)
-        self.b_facture = bouton("Ajouter une facture", fenetre.ajouter_facture, principal=True,
-                                aide="Choisir un PDF ou une photo de facture : l'appli la lit et crée l'achat. "
-                                     "Vous pouvez aussi la glisser n'importe où dans la fenêtre.")
-        self.b_achat = bouton("Ajouter un achat", fenetre.ajouter_achat, aide="Saisir un achat à la main")
-        self.zone_recherche = ChampRecherche("Rechercher un achat, un magasin, un numéro de série")
+        self.b_facture = bouton(tr("Ajouter une facture"), fenetre.ajouter_facture, principal=True,
+                                aide=tr("Choisir un PDF ou une photo de facture : l'appli la lit et crée l'achat. "
+                                     "Vous pouvez aussi la glisser n'importe où dans la fenêtre."))
+        self.b_achat = bouton(tr("Ajouter un achat"), fenetre.ajouter_achat, aide=tr("Saisir un achat à la main"))
+        self.zone_recherche = ChampRecherche(tr("Rechercher un achat, un magasin, un numéro de série"))
         self.recherche = self.zone_recherche.champ
         self.recherche.textChanged.connect(self._chercher)
-        haut = rangee(colonne(etiquette("Accueil", "titre"), self.resume, espace=4), self.b_achat, self.b_facture,
+        haut = rangee(colonne(etiquette(tr("Accueil"), "titre"), self.resume, espace=4), self.b_achat, self.b_facture,
                       espace=9)
         haut.setStretch(0, 1)
         for i in (1, 2):
@@ -229,12 +230,14 @@ class EnTete(QWidget):
             return
         jour = date.today()
         nombre = db.valeur("SELECT COUNT(*) FROM achats", (), 0)
-        self.resume.setText(f"{pluriel(nombre, 'objet')}, {euro(stats.total_annee(db, jour.year))} dépensés en {jour.year}")
+        self.resume.setText(tr("{0}, {1} dépensés en {2}", pluriel(nombre, 'objet'),
+                               euro(stats.total_annee(db, jour.year)), jour.year))
         bientot = garanties_bientot(db, jour)
         aide = ""
         if bientot:
-            aide = (f"{pluriel(len(bientot), 'garantie se termine', 'garanties se terminent')} dans moins de 3 mois. "
-                    f"La plus proche : {bientot[0][0]['nom']}, le {bientot[0][1].fin:%d/%m/%Y}.")
+            aide = (tr("{0} dans moins de 3 mois. La plus proche : {1}, le {2}.",
+                       pluriel(len(bientot), 'garantie se termine', 'garanties se terminent'), bientot[0][0]['nom'],
+                       f"{bientot[0][1].fin:%d/%m/%Y}"))
         self.fenetre.boutons["garanties"].definir_nombre(len(bientot), aide)
 
 
@@ -259,8 +262,8 @@ class Depot(QWidget):
         p.fillRect(self.rect(), theme.couleur("barre"))
         y, centre = self.height() / 2 - 60, Qt.AlignmentFlag.AlignHCenter
         dessiner_icone(p, "depot", self.width() / 2 - 22, y, 44, "lien", 1.2)
-        ecrire(p, QRectF(0, y + 58, self.width(), 28), "Déposez la facture", theme.police(20, 600), cote=centre)
-        ecrire(p, QRectF(0, y + 90, self.width(), 20), "PDF, JPG ou PNG, un ou plusieurs fichiers : l'appli crée l'achat",
+        ecrire(p, QRectF(0, y + 58, self.width(), 28), tr("Déposez la facture"), theme.police(20, 600), cote=centre)
+        ecrire(p, QRectF(0, y + 90, self.width(), 20), tr("PDF, JPG ou PNG, un ou plusieurs fichiers : l'appli crée l'achat"),
                theme.police(14), "secondaire", centre)
         p.end()
 
@@ -323,9 +326,9 @@ class Fenetre(FenetreSansBarre):
             groupe.addButton(b)
             self.boutons[ident] = b
             disposition.addWidget(b)
-        self.b_theme = BoutonIcone("lune", "Thème", self._menu_theme, cote=36)
-        self.b_verrouiller = BoutonIcone("cadenas", "Verrouiller", self.verrouiller, cote=36)
-        self.b_verrouiller.setToolTip("Verrouiller : cache tout et demande le mot de passe")
+        self.b_theme = BoutonIcone("lune", tr("Thème"), self._menu_theme, cote=36)
+        self.b_verrouiller = BoutonIcone("cadenas", tr("Verrouiller"), self.verrouiller, cote=36)
+        self.b_verrouiller.setToolTip(tr("Verrouiller : cache tout et demande le mot de passe"))
         disposition.addStretch(1)
         disposition.addLayout(rangee(self.b_theme, self.b_verrouiller, None, espace=2))
         menu.setLayout(disposition)
@@ -384,9 +387,9 @@ class Fenetre(FenetreSansBarre):
         self.ecran_creation = None
         self._deverrouiller(coffre)
         if self.hote is not None:
-            texte = "Mot de passe créé : vos données sont maintenant chiffrées sur le disque."
+            texte = tr("Mot de passe créé : vos données sont maintenant chiffrées sur le disque.")
             if rapport is not None and rapport.copie is not None:
-                texte += " Une copie NON chiffrée a été gardée par sécurité dans le dossier des données."
+                texte += tr(" Une copie NON chiffrée a été gardée par sécurité dans le dossier des données.")
             self.hote.message(texte, "ok", duree=20000)
 
     def afficher_verrou(self) -> None:
@@ -417,8 +420,9 @@ class Fenetre(FenetreSansBarre):
             coffre.oublier()
             if self.ecran_verrou is None:
                 self.afficher_verrou()
-            self.ecran_verrou.etat.setText(f"La base de données ne peut pas être ouverte ({type(exc).__name__}). Une "
-                                           "copie récente se trouve dans le sous-dossier « sauvegardes ».")
+            self.ecran_verrou.etat.setText(tr("La base de données ne peut pas être ouverte ({0}). Une "
+                                              "copie récente se trouve dans le sous-dossier « sauvegardes ».",
+                                              type(exc).__name__))
             definir_niveau(self.ecran_verrou.etat, "rouge")
             return
         securite.activer(coffre)
@@ -458,7 +462,7 @@ class Fenetre(FenetreSansBarre):
         from .choix_fichier import choisir_fichiers
         if self.verrouillee:
             return
-        fichiers = choisir_fichiers("Ajouter des factures", (".pdf", ".jpg", ".jpeg", ".png"))
+        fichiers = choisir_fichiers(tr("Ajouter des factures"), (".pdf", ".jpg", ".jpeg", ".png"))
         if fichiers:
             self.ctx.traitement.deposer([str(f) for f in fichiers])
 

@@ -15,18 +15,19 @@ from ..factures.decoupage import TOLERANCE, Article, Document
 from ..outils import euro
 from . import factures
 from .verification import ROUGE, VERT
+from ..langues import tr
 
 
 def corriger(client, doc: Document, corrections: int = 2, aujourd_hui: date | None = None) -> tuple[Document | None, str]:
     """(document corrigé ou None, explication). Le document d'origine n'est jamais modifié."""
     resultat = factures.relire_texte(client, doc.texte, aujourd_hui, corrections,
-                                     doutes=["articles (la somme des lignes ne fait pas le total)"])
+                                     doutes=[tr("articles (la somme des lignes ne fait pas le total)")])
     lignes = [l for l in resultat.lignes if l["nom"].valeur and l["montant"].valeur is not None]
     if not lignes:
-        return None, "l'IA n'a trouvé aucun article sûr"
+        return None, tr("l'IA n'a trouvé aucun article sûr")
     douteuses = [l["nom"].valeur for l in lignes if l["nom"].statut != VERT or l["montant"].statut != VERT]
     if douteuses:
-        return None, f"l'IA hésite encore sur : {', '.join(str(d)[:40] for d in douteuses)}"
+        return None, tr("l'IA hésite encore sur : {0}", ', '.join(str(d)[:40] for d in douteuses))
 
     def montant(cle: str, defaut):
         p = resultat.propositions.get(cle)
@@ -46,7 +47,7 @@ def corriger(client, doc: Document, corrections: int = 2, aujourd_hui: date | No
     if doc.total is None and total is not None:
         corrige.extraction.total = total
     elif total is not None and abs(total - doc.total) > TOLERANCE:
-        return None, f"l'IA lit un total de {euro(total)} au lieu de {euro(doc.total)} : à vérifier"
+        return None, tr("l'IA lit un total de {0} au lieu de {1} : à vérifier", euro(total), euro(doc.total))
     if not corrige.coherent:
-        return None, "même après correction par l'IA, " + corrige.explication_total()
-    return corrige, f"corrigé par l'IA locale ({resultat.message.rstrip('.')})"
+        return None, tr("même après correction par l'IA, ") + corrige.explication_total()
+    return corrige, tr("corrigé par l'IA locale ({0})", resultat.message.rstrip('.'))

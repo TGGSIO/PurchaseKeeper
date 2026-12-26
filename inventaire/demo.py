@@ -8,9 +8,35 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from . import achats, colis, retours, sav
+from . import achats, colis, langues, retours, sav
 from .base import Base
 from .regles import ajouter_mois
+
+ANGLAIS = {
+    "Écran Dell 27 pouces S2721DS": "Dell 27-inch monitor S2721DS",
+    "Câble HDMI 2.1 2 m": "HDMI 2.1 cable, 2 m",
+    "Casque Sony WH-1000XM5": "Sony WH-1000XM5 headphones",
+    "Souris Logitech MX Master 3S": "Logitech MX Master 3S mouse",
+    "Clavier mécanique Keychron K8": "Keychron K8 mechanical keyboard",
+    "Perceuse-visseuse Bosch GSR 18V": "Bosch GSR 18V drill driver",
+    "Lave-linge Bosch WGG244Z0FR": "Bosch WGG244Z0FR washing machine",
+    "PC portable Lenovo ThinkPad T14": "Lenovo ThinkPad T14 laptop",
+    "iPhone 13 reconditionné": "Refurbished iPhone 13",
+    "Vélo de route Triban RC520": "Triban RC520 road bike",
+    "Bureau assis-debout": "Standing desk",
+    "Routeur Wi-Fi 6 TP-Link AX55": "TP-Link AX55 Wi-Fi 6 router",
+    "Carte graphique RTX 4060": "RTX 4060 graphics card",
+    "Caméra Tapo C210": "Tapo C210 camera",
+    "Téléviseur Samsung 43 pouces": "Samsung 43-inch TV",
+    "Disque SSD 1 To": "1 TB SSD",
+    "Enceinte Bluetooth": "Bluetooth speaker",
+    "Chaussures de running": "Running shoes",
+    "Poêle en inox": "Stainless steel pan",
+    "Veste imperméable": "Rain jacket",
+    "Manette Xbox": "Xbox controller",
+    "Aspirateur balai": "Cordless vacuum cleaner",
+    "Multiprise parafoudre": "Surge protector",
+}
 
 
 def remplir(db: Base, aujourd_hui: date | None = None) -> None:
@@ -115,3 +141,11 @@ def remplir(db: Base, aujourd_hui: date | None = None) -> None:
     db.definir_param("budget_mensuel", "800")
     db.modifier("categories", cat["Informatique"], {"budget": 400})
     db.modifier("categories", cat["Audio / voiture"], {"budget": 300})
+
+    if langues.anglais():
+        for francais, nom in ANGLAIS.items():
+            db.executer("UPDATE achats SET nom = ? WHERE nom = ?", (nom, francais))
+        for francais, lieu in (("Bureau", "Office"), ("Cave", "Cellar")):
+            db.executer("UPDATE achats SET lieu_stockage = ? WHERE lieu_stockage = ?", (lieu, francais))
+        db.executer("UPDATE sav_dossiers SET description = 'No longer drains, error code E18'")
+        db.executer("UPDATE factures SET texte = '(sample invoice)'")

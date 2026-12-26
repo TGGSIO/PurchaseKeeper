@@ -19,6 +19,7 @@ import re
 from datetime import date, timedelta
 
 from ..outils import date_fr, euro, lire_date, lire_montant, sans_accents, trouver_dates
+from ..langues import tr
 
 TOLERANCE_TOTAL = 0.05         # quelques centimes d'arrondi
 TOLERANCE_LIGNE = 0.02
@@ -88,20 +89,21 @@ def controler_date(valeur, texte: str | None, aujourd_hui: date, futur_jours: in
         return []
     d = lire_date_ia(valeur)
     if d is None:
-        return [f"la date « {valeur} » n'existe pas ou est illisible (format attendu JJ/MM/AAAA)"]
+        return [tr("la date « {0} » n'existe pas ou est illisible (format attendu JJ/MM/AAAA)", valeur)]
     erreurs = []
     if d.year < ANNEE_MINIMUM:
-        erreurs.append(f"la date {date_fr(d)} est antérieure à {ANNEE_MINIMUM}, ce n'est pas plausible")
+        erreurs.append(tr("la date {0} est antérieure à {1}, ce n'est pas plausible", date_fr(d), ANNEE_MINIMUM))
     if d > aujourd_hui + timedelta(days=futur_jours):
-        erreurs.append(f"la date {date_fr(d)} est dans le futur")
+        erreurs.append(tr("la date {0} est dans le futur", date_fr(d)))
     if texte is not None:
         presentes = dates_du_texte(texte)
         if d not in presentes:
             inversee = _inverser(d)
             if inversee and inversee in presentes:
-                erreurs.append(f"jour et mois inversés : le texte porte le {date_fr(inversee)}, pas le {date_fr(d)}")
+                erreurs.append(tr("jour et mois inversés : le texte porte le {0}, pas le {1}", date_fr(inversee),
+                                  date_fr(d)))
             else:
-                erreurs.append(f"la date {date_fr(d)} n'apparaît pas dans le texte")
+                erreurs.append(tr("la date {0} n'apparaît pas dans le texte", date_fr(d)))
     return erreurs
 
 
@@ -153,20 +155,21 @@ def controler_format(sorte: str, valeur: str) -> str:
     valeur = (valeur or "").strip()
     if not valeur:
         return ""
-    nom = {"facture": "numéro de facture", "commande": "numéro de commande", "suivi": "numéro de suivi",
-           "serie": "numéro de série"}.get(sorte, "numéro")
+    nom = {"facture": tr("numéro de facture"), "commande": tr("numéro de commande"), "suivi": tr("numéro de suivi"),
+           "serie": tr("numéro de série")}.get(sorte, tr("numéro"))
     if re.fullmatch(r"\d+[.,]\d{2}\s*€?", valeur):
-        return f"le {nom} « {valeur} » ressemble à un montant, pas à un numéro"
+        return tr("le {0} « {1} » ressemble à un montant, pas à un numéro", nom, valeur)
     if not _RE_NUMERO.match(valeur) or not re.search(r"\d", valeur):
-        return f"le {nom} « {valeur} » n'a pas la forme d'un numéro (lettres, chiffres, tirets, au moins un chiffre)"
+        return tr("le {0} « {1} » n'a pas la forme d'un numéro (lettres, chiffres, tirets, au moins un chiffre)",
+                  nom, valeur)
     if trouver_dates(valeur) and re.fullmatch(r"[\d/.\-]+", valeur):
-        return f"le {nom} « {valeur} » est une date, pas un numéro"
+        return tr("le {0} « {1} » est une date, pas un numéro", nom, valeur)
     if sorte == "suivi":
         from ..colis import numero_plausible
         if not numero_plausible(compact(valeur)):
-            return f"le numéro de suivi « {valeur} » ne correspond à aucun format de transporteur connu"
+            return tr("le numéro de suivi « {0} » ne correspond à aucun format de transporteur connu", valeur)
     if sorte == "serie" and not 4 <= len(compact(valeur)) <= 30:
-        return f"le numéro de série « {valeur} » est trop court ou trop long"
+        return tr("le numéro de série « {0} » est trop court ou trop long", valeur)
     return ""
 
 
@@ -248,7 +251,8 @@ def controler_ligne(numero: int, quantite, unitaire, montant) -> list[str]:
         return []
     if any(abs(attendu * taux - m) <= max(TOLERANCE_LIGNE, m * 0.004) for taux in (1.2, 1.1, 1.055, 1.021)):
         return []          # prix unitaire hors taxes, montant TTC : cohérent
-    return [f"ligne {numero} : {q:g} × {euro(u)} = {euro(attendu)}, mais le montant indiqué est {euro(m)}"]
+    return [tr("ligne {0} : {1} × {2} = {3}, mais le montant indiqué est {4}", numero, f"{q:g}", euro(u),
+               euro(attendu), euro(m))]
 
 
 def controler_total(montants_lignes: list[float], total, tva=None, port=None, remise=None) -> list[str]:
@@ -264,12 +268,12 @@ def controler_total(montants_lignes: list[float], total, tva=None, port=None, re
     candidats |= {c + taxe for c in list(candidats)} if taxe else set()
     if any(abs(c - t) <= TOLERANCE_TOTAL for c in candidats):
         return []
-    detail = f"la somme des lignes fait {euro(somme)}"
+    detail = tr("la somme des lignes fait {0}", euro(somme))
     if frais:
-        detail += f" (+ {euro(frais)} de port)"
+        detail += tr(" (+ {0} de port)", euro(frais))
     if reduction:
-        detail += f" (− {euro(reduction)} de remise)"
-    return [f"le total ({euro(t)}) ne correspond pas à la somme des lignes : {detail}"]
+        detail += tr(" (− {0} de remise)", euro(reduction))
+    return [tr("le total ({0}) ne correspond pas à la somme des lignes : {1}", euro(t), detail)]
 
 
 # --- Textes rédigés : chaque nombre doit venir des valeurs calculées -----------------------

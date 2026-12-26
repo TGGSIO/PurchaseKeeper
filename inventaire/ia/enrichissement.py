@@ -23,6 +23,7 @@ from ..base import Base, maintenant
 from ..outils import sans_accents
 from . import controles
 from .verification import Erreur, avec_corrections
+from ..langues import tr
 
 TACHE = "[tache:fiche]"
 MOTS_LIBRES = {"lot", "de", "pack", "le", "la", "les", "des", "du", "et", "avec", "pour", "x"}
@@ -86,7 +87,7 @@ def completer_sans_ia(db: Base, achat_id: int, carte: str = "", creation_id: int
             maj["moyen_paiement"] = defaut
             supposes.add("moyen_paiement")
     if carte and carte not in (achat["notes"] or ""):
-        maj["notes"] = ((achat["notes"] or "") + f"\nPayé avec {carte}.").strip()
+        maj["notes"] = ((achat["notes"] or "") + tr("\nPayé avec {0}.", carte)).strip()
     if not achat["occasion"] and _RE_OCCASION.search(sans_accents(titre)):
         maj["occasion"] = 1                               # écrit sur la facture : pas une supposition
     # « Lot de 4 » dans la désignation = 4 pièces par lot ; la quantité ACHETÉE reste celle de la facture.
@@ -174,7 +175,7 @@ def analyser(donnees: dict, achat_id: int, titre: str, categories: list[tuple[in
         elif (pieces := quantite_du_titre(titre)) and str(pieces) not in re.findall(r"\d+", nom):
             erreurs.append(Erreur("nom", f"le nom court a perdu le nombre de pièces : garde « (lot de {pieces}) »"))
         elif sans_accents(nom) != sans_accents(titre):
-            propositions.append(Suggestion(achat_id, "nom", nom, nom, "nom raccourci à partir de la désignation"))
+            propositions.append(Suggestion(achat_id, "nom", nom, nom, tr("nom raccourci à partir de la désignation")))
 
     for champ in ("marque", "modele"):
         valeur = str(donnees.get(champ) or "").strip()
@@ -183,7 +184,7 @@ def analyser(donnees: dict, achat_id: int, titre: str, categories: list[tuple[in
         if not controles.texte_present(valeur, titre, seuil=1.0 if champ == "marque" else 0.8):
             erreurs.append(Erreur(champ, f"« {valeur} » n'est pas écrit dans la désignation : mets {champ} à null"))
             continue
-        propositions.append(Suggestion(achat_id, champ, valeur, valeur, "écrit dans la désignation", suppose=False))
+        propositions.append(Suggestion(achat_id, champ, valeur, valeur, tr("écrit dans la désignation"), suppose=False))
 
     categorie = str(donnees.get("categorie") or "").strip()
     if categorie and sur.get("categorie", True) is not False:
@@ -191,7 +192,7 @@ def analyser(donnees: dict, achat_id: int, titre: str, categories: list[tuple[in
         if trouvee is None:
             erreurs.append(Erreur("categorie_id", f"la catégorie « {categorie} » n'est pas dans la liste"))
         else:
-            raison = str(donnees.get("raison") or "").strip() or "catégorie proposée par l'IA"
+            raison = str(donnees.get("raison") or "").strip() or tr("catégorie proposée par l'IA")
             propositions.append(Suggestion(achat_id, "categorie_id", trouvee[0], trouvee[1], raison))
     return propositions, erreurs
 
@@ -212,7 +213,7 @@ def appliquer(db: Base, suggestions: list[Suggestion]) -> int:
             if titre and brut:
                 maj["nom"] = s.valeur
                 if titre not in (achat["notes"] or ""):
-                    maj["notes"] = ((achat["notes"] or "") + f"\nTitre sur la facture : {titre}").strip()
+                    maj["notes"] = ((achat["notes"] or "") + tr("\nTitre sur la facture : {0}", titre)).strip()
         elif achat[s.champ] in (None, "") or (s.champ == "quantite" and (achat["quantite"] or 1) == 1):
             maj[s.champ] = s.valeur
         if not maj:

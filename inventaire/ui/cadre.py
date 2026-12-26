@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QAbstractButton, QAbstractItemView, QLineEdit, QMa
 
 from . import echelle, theme
 from .controles import Flottant, peintre
+from ..langues import tr
 
 HAUT = 40                     # bande du haut par laquelle on déplace la fenêtre
 BORD = 6                      # épaisseur des bords à saisir pour redimensionner
@@ -67,9 +68,9 @@ class BoutonsFenetre(QWidget):
 
     def __init__(self, fenetre: "FenetreSansBarre"):
         super().__init__(fenetre)
-        self.reduire = _BoutonFenetre("reduire", "Réduire", self)
-        self.agrandir = _BoutonFenetre("agrandir", "Agrandir", self)
-        self.fermer = _BoutonFenetre("fermer", "Fermer", self)
+        self.reduire = _BoutonFenetre("reduire", tr("Réduire"), self)
+        self.agrandir = _BoutonFenetre("agrandir", tr("Agrandir"), self)
+        self.fermer = _BoutonFenetre("fermer", tr("Fermer"), self)
         for i, b in enumerate((self.reduire, self.agrandir, self.fermer)):
             b.move(46 * i, 0)
         self.setFixedSize(138, 34)
@@ -116,7 +117,7 @@ class FenetreSansBarre(QMainWindow):
     def changeEvent(self, evenement):                   # noqa: N802
         super().changeEvent(evenement)
         if evenement.type() == QEvent.Type.WindowStateChange and hasattr(self, "boutons_fenetre"):
-            self.boutons_fenetre.agrandir.setToolTip("Niveau inférieur" if self.isMaximized() else "Agrandir")
+            self.boutons_fenetre.agrandir.setToolTip(tr("Niveau inférieur") if self.isMaximized() else tr("Agrandir"))
             self.boutons_fenetre.update()
 
     def showEvent(self, evenement):                     # noqa: N802

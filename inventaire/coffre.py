@@ -6,6 +6,8 @@ Les tests remplacent `_trousseau` par un coffre en mémoire pour ne pas toucher 
 
 from __future__ import annotations
 
+from .langues import tr
+
 SERVICE = "InventaireDepenses"
 
 _trousseau = None   # coffre utilisé ; choisi au premier appel
@@ -24,7 +26,7 @@ def _coffre():
             from keyring.backends.Windows import WinVaultKeyring
             _trousseau = WinVaultKeyring()
         except Exception as exc:  # noqa: BLE001 - module absent ou système non Windows
-            raise CoffreIndisponible(f"Le coffre de mots de passe de Windows est indisponible ({exc}).") from None
+            raise CoffreIndisponible(tr("Le coffre de mots de passe de Windows est indisponible ({0}).", exc)) from None
     return _trousseau
 
 
@@ -35,7 +37,7 @@ def lire(nom: str) -> str:
     except CoffreIndisponible:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise CoffreIndisponible(f"Lecture impossible dans le coffre de Windows ({exc}).") from None
+        raise CoffreIndisponible(tr("Lecture impossible dans le coffre de Windows ({0}).", exc)) from None
 
 
 def ecrire(nom: str, valeur: str) -> None:
@@ -48,7 +50,7 @@ def ecrire(nom: str, valeur: str) -> None:
     except CoffreIndisponible:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise CoffreIndisponible(f"Enregistrement impossible dans le coffre de Windows ({exc}).") from None
+        raise CoffreIndisponible(tr("Enregistrement impossible dans le coffre de Windows ({0}).", exc)) from None
 
 
 def effacer(nom: str) -> None:

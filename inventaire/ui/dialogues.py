@@ -24,10 +24,11 @@ from . import theme
 from .etiquettes import Jauge, part_restante
 from .fichiers import EXTENSIONS_FACTURES, EXTENSIONS_IMAGES, ZoneFichiers, pixmap, voir_fichier
 from .hote import Panneau, message, supprimer_avec_annulation
+from ..langues import donnee, origine, tr
 
-FILTRE_IMAGES = "Images (*.jpg *.jpeg *.png *.webp *.bmp)"
-FILTRE_FACTURES = "Factures (*.pdf *.jpg *.jpeg *.png)"
-FILTRE_PIECES = "Tous les fichiers (*.*)"
+FILTRE_IMAGES = tr("Images (*.jpg *.jpeg *.png *.webp *.bmp)")
+FILTRE_FACTURES = tr("Factures (*.pdf *.jpg *.jpeg *.png)")
+FILTRE_PIECES = tr("Tous les fichiers (*.*)")
 
 
 def ouvrir_fichier(relatif_ou_chemin, titre: str = "", retirer=None) -> bool:
@@ -42,8 +43,8 @@ def ouvrir_lien(adresse: str) -> None:
         QDesktopServices.openUrl(QUrl(adresse))
 
 
-def choix_categories(db, vide: str = "Aucune") -> list[tuple]:
-    return [(None, vide)] + [(c["id"], c["nom"]) for c in db.categories()]
+def choix_categories(db, vide: str = tr("Aucune")) -> list[tuple]:
+    return [(None, vide)] + [(c["id"], donnee(c["nom"])) for c in db.categories()]
 
 
 def choix_magasins(db, vide: str = "") -> list[tuple]:
@@ -63,34 +64,34 @@ class DialogueAchat(Panneau):
         self._factures_en_attente: list[Path] = []     # fichiers de factures ajoutés avant l'enregistrement
         self._factures_a_lier: list[int] = []          # factures déjà enregistrées, à lier à l'enregistrement
         self.suite = None                              # à faire une fois la fiche fermée (duplication, suppression)
-        self.setWindowTitle(self.achat.get("nom") or "Achat" if achat_id else "Nouvel achat")
+        self.setWindowTitle(self.achat.get("nom") or tr("Achat") if achat_id else tr("Nouvel achat"))
         self.setMinimumSize(680, 720)
 
         self.onglets = onglets = Onglets(espace=6)
         onglets.layout().setAlignment(onglets.segments, Qt.AlignmentFlag.AlignHCenter)
-        onglets.addTab(self._defilant(self._onglet_fiche()), "Fiche")
-        onglets.addTab(self._defilant(self._onglet_garantie()), "Garantie et notes")
-        onglets.addTab(self._defilant(self._onglet_fichiers()), "Photos et factures")
+        onglets.addTab(self._defilant(self._onglet_fiche()), tr("Fiche"))
+        onglets.addTab(self._defilant(self._onglet_garantie()), tr("Garantie et notes"))
+        onglets.addTab(self._defilant(self._onglet_fichiers()), tr("Photos et factures"))
 
         self.message = etiquette("", niveau="rouge", retour_ligne=True)
         self.message.hide()
-        self.b_enregistrer = bouton("Enregistrer", self._enregistrer, principal=True)
+        self.b_enregistrer = bouton(tr("Enregistrer"), self._enregistrer, principal=True)
         bas = [self.message]
         from ..factures import automatique
         creation = automatique.creation_de_l_achat(self.db, achat_id) if achat_id else None
         if creation:
-            bas.append(rangee(etiquette(f"Créé automatiquement le {date_fr(creation['date'][:10])} à partir de "
-                                        f"« {creation['fichier']} ».", "petit", retour_ligne=True),
-                              bouton("Annuler la création automatique", self._annuler_creation, danger=True, court=True)))
+            bas.append(rangee(etiquette(tr("Créé automatiquement le {0} à partir de « {1} ».",
+                                           date_fr(creation['date'][:10]), creation['fichier']), "petit", retour_ligne=True),
+                              bouton(tr("Annuler la création automatique"), self._annuler_creation, danger=True, court=True)))
             bas[-1].setStretch(0, 1)
         if achat_id:
             bas.extend(self._ligne_commande())
-            self.nom.textChanged.connect(lambda nom: self.setWindowTitle(nom.strip() or "Achat"))
+            self.nom.textChanged.connect(lambda nom: self.setWindowTitle(nom.strip() or tr("Achat")))
         for i, element in enumerate(bas):
             ligne = colonne(element, espace=0)
             ligne.setContentsMargins(22, 0, 22, 0)
             bas[i] = ligne
-        boutons = rangee(*(self._actions() if achat_id else []), None, bouton("Annuler", self.reject),
+        boutons = rangee(*(self._actions() if achat_id else []), None, bouton(tr("Annuler"), self.reject),
                          self.b_enregistrer)
         boutons.setContentsMargins(22, 2, 22, 0)
         self.setLayout(colonne(self._resume(), onglets, *bas, boutons, espace=10))
@@ -121,11 +122,11 @@ class DialogueAchat(Panneau):
 
     def _actions(self):
         """Les actions de la page Achats, sur la fiche elle-même."""
-        self.b_supprimer = bouton("Supprimer", self._supprimer, danger=True,
-                                  aide="Supprime l'achat ; « Annuler » reste possible quelques secondes")
-        self.b_dupliquer = bouton("Dupliquer", self._dupliquer, aide="Crée une copie de l'achat, à modifier ensuite")
-        self.b_panne = bouton("Si ça tombe en panne", lambda: executer(DialoguePanne(self, self.ctx, self.achat_id)),
-                              aide="Facture, numéro de série, garantie restante et message SAV prêt à copier")
+        self.b_supprimer = bouton(tr("Supprimer"), self._supprimer, danger=True,
+                                  aide=tr("Supprime l'achat ; « Annuler » reste possible quelques secondes"))
+        self.b_dupliquer = bouton(tr("Dupliquer"), self._dupliquer, aide=tr("Crée une copie de l'achat, à modifier ensuite"))
+        self.b_panne = bouton(tr("Si ça tombe en panne"), lambda: executer(DialoguePanne(self, self.ctx, self.achat_id)),
+                              aide=tr("Facture, numéro de série, garantie restante et message SAV prêt à copier"))
         for b in (self.b_supprimer, self.b_dupliquer, self.b_panne):
             b.setProperty("fiche", True)
         return self.b_supprimer, self.b_dupliquer, self.b_panne
@@ -136,8 +137,8 @@ class DialogueAchat(Panneau):
 
     def _dupliquer(self) -> None:
         if self.change() and not confirmer(
-                self, "Saisie non enregistrée", "La copie part de la fiche enregistrée : ce que vous venez de changer "
-                "sera perdu. Pour le garder, annulez puis enregistrez d'abord.", "Dupliquer quand même"):
+                self, tr("Saisie non enregistrée"), tr("La copie part de la fiche enregistrée : ce que vous venez de changer "
+                "sera perdu. Pour le garder, annulez puis enregistrez d'abord."), tr("Dupliquer quand même")):
             return
         self.suite = lambda: dupliquer_achat(self.window(), self.ctx, self.achat_id)
         self.reject()
@@ -156,25 +157,25 @@ class DialogueAchat(Panneau):
         self.modele = QLineEdit(a.get("modele") or "")
         self.numero_serie = QLineEdit(a.get("numero_serie") or "")
         self.prix = ChampMontant(a.get("prix_ttc"))
-        self.tva = ChampMontant(a.get("tva"), indication="facultatif")
+        self.tva = ChampMontant(a.get("tva"), indication=tr("facultatif"))
         self.date_achat = ChampDate(a.get("date_achat") or (None if self.achat_id else date.today()))
         self.date_reception = ChampDate(a.get("date_reception"))
         self.magasin = ChampChoix(choix_magasins(self.db), a.get("magasin_id"), modifiable=True)
         self.numero_commande = QLineEdit(a.get("numero_commande") or "")
-        self.paiement = ChampChoix([("", "")] + [(m, m) for m in achats.MOYENS_PAIEMENT],
+        self.paiement = ChampChoix([("", "")] + [(m, donnee(m)) for m in achats.MOYENS_PAIEMENT],
                                    a.get("moyen_paiement") or "", modifiable=True)
-        self.en_ligne = Interrupteur("Achat en ligne ou à distance", "Ouvre le droit de retour de 14 jours")
+        self.en_ligne = Interrupteur(tr("Achat en ligne ou à distance"), tr("Ouvre le droit de retour de 14 jours"))
         self.en_ligne.setChecked(bool(a.get("en_ligne")))
-        self.occasion = ChampChoix([(0, "Neuf"), (1, "Occasion")], 1 if a.get("occasion") else 0)
-        self.etat = ChampChoix([(e, e.capitalize()) for e in ETATS], a.get("etat") or "en service")
+        self.occasion = ChampChoix([(0, tr("Neuf")), (1, tr("Occasion"))], 1 if a.get("occasion") else 0)
+        self.etat = ChampChoix([(e, donnee(e).capitalize()) for e in ETATS], a.get("etat") or "en service")
 
         self.quantite = ChampEntier(a.get("quantite") or 1)
         self.quantite.setMaximumWidth(70)
         self.lot = ChampEntier(a.get("lot"), "—")              # pièces par lot, écrit dans la désignation
         self.lot.setMaximumWidth(70)
-        self.lot.setToolTip("Nombre de pièces dans un lot (« lot de 30 », « coffret de 30 ») : ce n'est pas la "
-                            "quantité achetée")
-        self.numero_serie.setPlaceholderText("à saisir plus tard (rarement écrit sur la facture)")
+        self.lot.setToolTip(tr("Nombre de pièces dans un lot (« lot de 30 », « coffret de 30 ») : ce n'est pas la "
+                            "quantité achetée"))
+        self.numero_serie.setPlaceholderText(tr("à saisir plus tard (rarement écrit sur la facture)"))
         # Valeurs supposées (IA, réglage par défaut) : étiquette orange, corrigeable d'un clic.
         self._supposes = achats.supposes(a) if a else set()
         self._etiquettes_supposees: dict[str, Bouton] = {}
@@ -189,29 +190,30 @@ class DialogueAchat(Panneau):
         e = self._etiquettes_supposees
 
         objet = Groupe()
-        objet.addRow("Nom *", rangee(self.nom, e["nom"]))
-        objet.addRow("Catégorie", rangee(e["categorie_id"], self.categorie))
-        objet.addRow("Marque", rangee(self.marque, e["marque"]))
-        objet.addRow("Modèle", rangee(self.modele, e["modele"]))
-        objet.addRow("Numéro de série", rangee(self.numero_serie, bouton(
-            "Coller une liste…", self._coller_numeros, aide="Pour un lot : un numéro par ligne", court=True)))
-        objet.addRow("Quantité achetée", rangee(e["quantite"], self.quantite, etiquette("pièces par lot", "discret"),
+        objet.addRow(tr("Nom *"), rangee(self.nom, e["nom"]))
+        objet.addRow(tr("Catégorie"), rangee(e["categorie_id"], self.categorie))
+        objet.addRow(tr("Marque"), rangee(self.marque, e["marque"]))
+        objet.addRow(tr("Modèle"), rangee(self.modele, e["modele"]))
+        objet.addRow(tr("Numéro de série"), rangee(self.numero_serie, bouton(
+            tr("Coller une liste…"), self._coller_numeros, aide=tr("Pour un lot : un numéro par ligne"), court=True)))
+        objet.addRow(tr("Quantité achetée"), rangee(e["quantite"], self.quantite, etiquette(tr("pièces par lot"), "discret"),
                                                 self.lot))
-        grille = Groupe("Prix et dates")
-        grille.addRow("Prix TTC", self.prix)
-        grille.addRow("Dont TVA", self.tva)
+        grille = Groupe(tr("Prix et dates"))
+        grille.addRow(tr("Prix TTC"), self.prix)
+        grille.addRow(tr("Dont TVA"), self.tva)
         part = a.get("part_frais") or 0
         if part and a.get("prix_ttc") is not None:
             # Prix payé = prix écrit sur la facture − sa part de remise (rabais) + sa part de port.
-            quoi = f"remise ou rabais {euro(-part)}" if part < 0 else f"port {euro(part)}"
-            grille.addRow("", etiquette(f"Prix avant remise : {euro(round(a['prix_ttc'] - part, 2))} ; "
-                                        f"{'déduit' if part < 0 else 'ajouté'} : {quoi}", "petit", retour_ligne=True))
+            quoi = tr("remise ou rabais {0}", euro(-part)) if part < 0 else tr("port {0}", euro(part))
+            grille.addRow("", etiquette(tr("Prix avant remise : {0} ; {1} : {2}",
+                                           euro(round(a['prix_ttc'] - part, 2)), tr('déduit') if part < 0 else tr('ajouté'),
+                                           quoi), "petit", retour_ligne=True))
         # Montant de la capture corrigé automatiquement (chiffre mal lu, port de quelques centimes) : en orange
         # jusqu'à « C'est bon » (ou une correction du prix à la main).
         self.montants_a_confirmer = a.get("montants_a_confirmer") or ""
         self.note_montants = etiquette(self.montants_a_confirmer, "petit", niveau="orange", retour_ligne=True)
-        self.b_montants_ok = bouton("C'est bon", self._confirmer_montants, court=True,
-                                    aide="Les montants sont les bons : ils ne sont plus marqués « à confirmer »")
+        self.b_montants_ok = bouton(tr("C'est bon"), self._confirmer_montants, court=True,
+                                    aide=tr("Les montants sont les bons : ils ne sont plus marqués « à confirmer »"))
         ligne_montants = QWidget()
         ligne_montants.setLayout(rangee(self.note_montants, self.b_montants_ok, marge=0))
         if not self.montants_a_confirmer:
@@ -219,21 +221,21 @@ class DialogueAchat(Panneau):
         self.ligne_montants = ligne_montants
         grille.addRow("", ligne_montants)
         self.prix.textEdited.connect(lambda _: (self._confirmer_montants(), self._actualiser_infos()))
-        grille.addRow("Date d'achat", self.date_achat)
+        grille.addRow(tr("Date d'achat"), self.date_achat)
         self.reception_a_confirmer = bool(a.get("reception_a_confirmer"))
-        self.note_reception = etiquette("à confirmer", "petit", niveau="orange")
-        self.b_confirmer_reception = bouton("Confirmer", self._confirmer_reception, court=True,
-                                            aide="La date est la bonne : elle n'est plus marquée « à confirmer »")
+        self.note_reception = etiquette(tr("à confirmer"), "petit", niveau="orange")
+        self.b_confirmer_reception = bouton(tr("Confirmer"), self._confirmer_reception, court=True,
+                                            aide=tr("La date est la bonne : elle n'est plus marquée « à confirmer »"))
         for w in (self.note_reception, self.b_confirmer_reception):
             w.setVisible(self.reception_a_confirmer)
         self.date_reception.changee.connect(self._confirmer_reception)       # une date saisie à la main est sûre
-        grille.addRow("Date de réception", rangee(self.note_reception, self.b_confirmer_reception, self.date_reception))
-        commande = Groupe("Achat")
-        commande.addRow("Magasin", self.magasin)
-        commande.addRow("Numéro de commande", self.numero_commande)
-        commande.addRow("Moyen de paiement", rangee(e["moyen_paiement"], self.paiement))
-        commande.addRow("Neuf ou occasion", self.occasion)
-        commande.addRow("État", self.etat)
+        grille.addRow(tr("Date de réception"), rangee(self.note_reception, self.b_confirmer_reception, self.date_reception))
+        commande = Groupe(tr("Achat"))
+        commande.addRow(tr("Magasin"), self.magasin)
+        commande.addRow(tr("Numéro de commande"), self.numero_commande)
+        commande.addRow(tr("Moyen de paiement"), rangee(e["moyen_paiement"], self.paiement))
+        commande.addRow(tr("Neuf ou occasion"), self.occasion)
+        commande.addRow(tr("État"), self.etat)
         commande.addRow("", self.en_ligne)
         for champ in (self.date_achat, self.date_reception):
             champ.changee.connect(self._actualiser_infos)
@@ -249,9 +251,9 @@ class DialogueAchat(Panneau):
         self.garantie_mois.setMaxLength(3)
         self.garantie_mois.textChanged.connect(self._actualiser_infos)
         self.lieu = QLineEdit(a.get("lieu_stockage") or "")
-        self.lieu.setPlaceholderText("Bureau, garage, carton n° 3...")
+        self.lieu.setPlaceholderText(tr("Bureau, garage, carton n° 3..."))
         self.lien = QLineEdit(a.get("lien") or "")
-        self.lien.setPlaceholderText("Lien vers la page du produit ou le manuel")
+        self.lien.setPlaceholderText(tr("Lien vers la page du produit ou le manuel"))
         self.notes = QPlainTextEdit(a.get("notes") or "")
         self.info_garantie = etiquette("", retour_ligne=True)
         self.info_retour = etiquette("", retour_ligne=True)
@@ -259,16 +261,16 @@ class DialogueAchat(Panneau):
         for info in (self.info_garantie, self.info_retour):
             info.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         droits = Groupe()
-        droits.addRow("Garantie", self.info_garantie)
-        droits.addRow("Retour", self.info_retour)
-        droits.addRow("Garantie commerciale", rangee(self.garantie_mois, etiquette("mois", "discret")),
-                      aide="En plus de la garantie légale")
-        autres = Groupe("Rangement et notes")
-        autres.addRow("Lieu de stockage", self.lieu)
-        autres.addRow("Lien ou manuel", rangee(self.lien, bouton(
-            "Ouvrir", lambda: ouvrir_lien(self.lien.text().strip()), court=True)))
+        droits.addRow(tr("Garantie"), self.info_garantie)
+        droits.addRow(tr("Retour"), self.info_retour)
+        droits.addRow(tr("Garantie commerciale"), rangee(self.garantie_mois, etiquette(tr("mois"), "discret")),
+                      aide=tr("En plus de la garantie légale"))
+        autres = Groupe(tr("Rangement et notes"))
+        autres.addRow(tr("Lieu de stockage"), self.lieu)
+        autres.addRow(tr("Lien ou manuel"), rangee(self.lien, bouton(
+            tr("Ouvrir"), lambda: ouvrir_lien(self.lien.text().strip()), court=True)))
         self.notes.setFixedHeight(150)
-        autres.addRow("Notes", self.notes)
+        autres.addRow(tr("Notes"), self.notes)
         page = QWidget()
         page.setLayout(colonne(droits, autres, None, espace=20))
         return page
@@ -282,26 +284,26 @@ class DialogueAchat(Panneau):
         self.liste_photos.setSpacing(6)
         self.liste_photos.setFixedHeight(170)
         self.liste_photos.itemDoubleClicked.connect(lambda item: self._ouvrir_photo())
-        self.depot_photos = ZoneFichiers("Photos : JPG ou PNG, plusieurs à la fois", EXTENSIONS_IMAGES,
-                                         "Ajouter des photos…", "Ajouter des photos")
+        self.depot_photos = ZoneFichiers(tr("Photos : JPG ou PNG, plusieurs à la fois"), EXTENSIONS_IMAGES,
+                                         tr("Ajouter des photos…"), tr("Ajouter des photos"))
         self.depot_photos.fichiers.connect(self._ajouter_photos)
-        self.factures = Liste(["Facture", "Date", "Montant"], lambda ident: [
-            Entree("Ouvrir", lambda: self._ouvrir_facture(ident)), Entree("Délier", lambda: self._delier_facture(ident))])
+        self.factures = Liste([tr("Facture"), tr("Date"), tr("Montant")], lambda ident: [
+            Entree(tr("Ouvrir"), lambda: self._ouvrir_facture(ident)), Entree(tr("Délier"), lambda: self._delier_facture(ident))])
         self.factures.active.connect(self._ouvrir_facture)
         self.carte_factures = carte_liste(self.factures)
-        self.depot_factures = ZoneFichiers("Factures : PDF, JPG ou PNG, plusieurs à la fois", EXTENSIONS_FACTURES,
-                                           "Ajouter une facture…", "Ajouter des factures")
+        self.depot_factures = ZoneFichiers(tr("Factures : PDF, JPG ou PNG, plusieurs à la fois"), EXTENSIONS_FACTURES,
+                                           tr("Ajouter une facture…"), tr("Ajouter des factures"))
         self.depot_factures.fichiers.connect(self._ajouter_factures)
         page = QWidget()
-        self.b_ouvrir_photo = bouton("Ouvrir", self._ouvrir_photo, aide="Afficher la photo choisie dans l'appli", court=True)
-        self.b_retirer_photo = bouton("Retirer", self._retirer_photo, danger=True, court=True)
-        titre_photos = rangee(etiquette("Photos", "sousTitre"), None, self.b_ouvrir_photo, self.b_retirer_photo)
-        titre_factures = rangee(etiquette("Factures", "sousTitre"), None,
-                                bouton("Lier une facture déjà enregistrée…", self._lier_facture, court=True))
+        self.b_ouvrir_photo = bouton(tr("Ouvrir"), self._ouvrir_photo, aide=tr("Afficher la photo choisie dans l'appli"), court=True)
+        self.b_retirer_photo = bouton(tr("Retirer"), self._retirer_photo, danger=True, court=True)
+        titre_photos = rangee(etiquette(tr("Photos"), "sousTitre"), None, self.b_ouvrir_photo, self.b_retirer_photo)
+        titre_factures = rangee(etiquette(tr("Factures"), "sousTitre"), None,
+                                bouton(tr("Lier une facture déjà enregistrée…"), self._lier_facture, court=True))
         for titre in (titre_photos, titre_factures):
             titre.setContentsMargins(16, 0, 0, 0)
-        note = etiquette("Pour lire une facture automatiquement (magasin, articles, total), déposez-la plutôt dans la "
-                         "page Factures.", "aide", retour_ligne=True)
+        note = etiquette(tr("Pour lire une facture automatiquement (magasin, articles, total), déposez-la plutôt dans la "
+                         "page Factures."), "aide", retour_ligne=True)
         note.setContentsMargins(16, 0, 16, 0)
         page.setLayout(colonne(titre_photos, self.liste_photos, self.depot_photos, 12, titre_factures,
                                self.carte_factures, self.depot_factures, note, None, espace=8))
@@ -313,14 +315,14 @@ class DialogueAchat(Panneau):
 
     def _etiquette_suppose(self, champ: str) -> Bouton:
         """Petite étiquette orange « supposé » : un clic propose « C'est bon » ou « Effacer »."""
-        b = Bouton("supposé")
+        b = Bouton(tr("supposé"))
         b.setObjectName("suppose")
-        b.setToolTip("Valeur devinée (IA ou réglage par défaut), pas lue sur la facture. Cliquez pour la garder ou "
-                     "l'effacer.")
+        b.setToolTip(tr("Valeur devinée (IA ou réglage par défaut), pas lue sur la facture. Cliquez pour la garder ou "
+                     "l'effacer."))
         b.setFont(theme.police(12.5))
-        b.entrees = [Entree("C'est bon, je garde", lambda: self._garder_suppose(champ)),
-                     Entree("Revenir au titre de la facture", self._nom_d_origine) if champ == "nom" else
-                     Entree("Effacer cette valeur", lambda: self._effacer_suppose(champ))]
+        b.entrees = [Entree(tr("C'est bon, je garde"), lambda: self._garder_suppose(champ)),
+                     Entree(tr("Revenir au titre de la facture"), self._nom_d_origine) if champ == "nom" else
+                     Entree(tr("Effacer cette valeur"), lambda: self._effacer_suppose(champ))]
         b.clicked.connect(lambda _=False: MenuFlou.montrer(b, b.entrees))
         if champ not in self._supposes:
             b.hide()
@@ -349,11 +351,11 @@ class DialogueAchat(Panneau):
 
     def _coller_numeros(self) -> None:
         """Lot : coller une liste de numéros de série (un par ligne)."""
-        reponse = Formulaire.demander(self, "Numéros de série du lot", [
-            Champ("numeros", "Numéros", "long", aide="Un numéro par ligne")],
+        reponse = Formulaire.demander(self, tr("Numéros de série du lot"), [
+            Champ("numeros", tr("Numéros"), "long", aide=tr("Un numéro par ligne"))],
             {"numeros": "\n".join(n.strip() for n in self.numero_serie.text().split(",") if n.strip())},
-            texte_bouton="Utiliser ces numéros", largeur=460,
-            introduction="Collez la liste des numéros de série (un par ligne). Ils sont gardés ensemble sur la fiche.")
+            texte_bouton=tr("Utiliser ces numéros"), largeur=460,
+            introduction=tr("Collez la liste des numéros de série (un par ligne). Ils sont gardés ensemble sur la fiche."))
         if reponse is not None:
             numeros = [n.strip() for n in reponse["numeros"].replace(";", "\n").splitlines() if n.strip()]
             self.numero_serie.setText(", ".join(numeros))
@@ -370,24 +372,25 @@ class DialogueAchat(Panneau):
         if groupe:
             c = groupe["commande"]
             autres = [a for a in groupe["articles"] if a["id"] != self.achat_id]
-            texte = (f"Commande {c['numero'] or 'sans numéro'} ({c['magasin'] or 'magasin inconnu'}) : "
-                     f"{pluriel(len(groupe['articles']), 'article')}, total {euro(groupe['total'])}")
+            texte = (tr("Commande {0} ({1}) : {2}, total {3}", c['numero'] or tr('sans numéro'),
+                        c['magasin'] or tr('magasin inconnu'), pluriel(len(groupe['articles']), 'article'),
+                        euro(groupe['total'])))
             if autres:
-                texte += ", avec " + ", ".join(
-                    f"{a['nom']}" + (f" (reçu le {date_fr(a['date_reception'])})" if a["date_reception"] else "")
+                texte += tr(", avec ") + ", ".join(
+                    f"{a['nom']}" + (tr(" (reçu le {0})", date_fr(a['date_reception'])) if a["date_reception"] else "")
                     for a in autres[:4]) + ("…" if len(autres) > 4 else "")
             # (bouton « Voir les commandes » retiré avec l'onglet Commandes : simplification 2026-12)
             elements.append(etiquette(texte + ".", "petit", retour_ligne=True))
         actions = []
         if any(f["fichier"] for f in achats.factures_liees(self.db, self.achat_id)):
-            actions.append(bouton("Ré-analyser cette facture", self._reanalyser,
-                                  aide="Relire la facture et la redécouper (plusieurs articles ou plusieurs factures) ; "
-                                       "annulable ensuite"))
+            actions.append(bouton(tr("Ré-analyser cette facture"), self._reanalyser,
+                                  aide=tr("Relire la facture et la redécouper (plusieurs articles ou plusieurs factures) ; "
+                                       "annulable ensuite")))
         reanalyse = commandes.reanalyse_active(self.db, self.achat_id)
         if reanalyse:
-            actions.append(bouton("Annuler la ré-analyse", lambda: self._annuler_reanalyse(reanalyse["id"]),
-                                  danger=True, aide=f"Remettre la facture et ses achats comme avant le "
-                                                    f"{date_fr(reanalyse['date'][:10])}"))
+            actions.append(bouton(tr("Annuler la ré-analyse"), lambda: self._annuler_reanalyse(reanalyse["id"]),
+                                  danger=True, aide=tr("Remettre la facture et ses achats comme avant le {0}",
+                                                       date_fr(reanalyse['date'][:10]))))
         if actions:
             for b in actions:
                 b.setProperty("court", True)
@@ -402,11 +405,11 @@ class DialogueAchat(Panneau):
 
     def _annuler_reanalyse(self, ident: int) -> None:
         from ..factures import commandes
-        if confirmer(self, "Annuler la ré-analyse", "Remettre la facture et ses achats exactement comme avant la "
-                                                    "ré-analyse ?", "Annuler la ré-analyse"):
+        if confirmer(self, tr("Annuler la ré-analyse"), tr("Remettre la facture et ses achats exactement comme avant la "
+                                                    "ré-analyse ?"), tr("Annuler la ré-analyse")):
             fait = commandes.annuler_reanalyse(self.db, ident)
             self.ctx.modifie.emit()
-            message("Ré-analyse annulée : tout est comme avant." if fait else "Déjà annulée.", "ok" if fait else "orange")
+            message(tr("Ré-analyse annulée : tout est comme avant.") if fait else tr("Déjà annulée."), "ok" if fait else "orange")
             self.reject()
 
     def _confirmer_montants(self) -> None:
@@ -421,12 +424,12 @@ class DialogueAchat(Panneau):
     def _annuler_creation(self) -> None:
         from ..factures import automatique
         creation = automatique.creation_de_l_achat(self.db, self.achat_id) if self.achat_id else None
-        if creation and confirmer(self, "Annuler la création automatique",
-                                  f"Supprimer ce que l'appli a créé à partir de « {creation['fichier']} » "
-                                  f"({creation['resume']}) : achats, facture et colis ?", "Annuler la création"):
+        if creation and confirmer(self, tr("Annuler la création automatique"),
+                                  tr("Supprimer ce que l'appli a créé à partir de « {0} » ({1}) : achats, "
+                                     "facture et colis ?", creation['fichier'], creation['resume']), tr("Annuler la création")):
             automatique.annuler(self.db, creation["id"])
             self.ctx.modifie.emit()
-            message("Création automatique annulée.", "ok")
+            message(tr("Création automatique annulée."), "ok")
             self.reject()
 
     # --- informations en direct -----------------------------------------------------------
@@ -440,7 +443,7 @@ class DialogueAchat(Panneau):
         definir_niveau(self.resume_garantie, garantie.niveau if garantie.niveau == "orange" else "")
         self.jauge.definir(part_restante(garantie), garantie.niveau)
         prix = self.prix.valeur()
-        self.resume_prix.setText(euro(prix) if prix is not None else "prix inconnu")
+        self.resume_prix.setText(euro(prix) if prix is not None else tr("prix inconnu"))
         retour = regles.info_retour(self.en_ligne.isChecked(), self.date_reception.valeur())
         self.info_retour.setText(retour.texte)
         definir_niveau(self.info_retour, {"depasse": "gris"}.get(retour.niveau, retour.niveau))
@@ -453,15 +456,15 @@ class DialogueAchat(Panneau):
         if self.achat_id:
             for photo in achats.photos(self.db, self.achat_id):
                 self._ajouter_vignette(chemins.absolu(photo["fichier"]), photo["id"])
-            lignes = [(f["id"], [("Justificatif d'achat (pas une facture TVA)" if f["nature"] == "justificatif" else
-                                  f"{f['magasin'] or 'Facture'} {f['numero_facture'] or ''}".strip())
+            lignes = [(f["id"], [(tr("Justificatif d'achat (pas une facture TVA)") if f["nature"] == "justificatif" else
+                                  f"{f['magasin'] or tr('Facture')} {f['numero_facture'] or ''}".strip())
                                  + (f" ({f['nom_original']})" if f["nom_original"] else ""),
                                  date_fr(f["date_facture"]), euro(f["total_ttc"]) if f["total_ttc"] is not None else ""])
                       for f in achats.factures_liees(self.db, self.achat_id)]
         for chemin in self._photos_en_attente:
             self._ajouter_vignette(chemin, None)
         # Factures ajoutées à un achat pas encore enregistré : identifiant négatif = position dans l'attente.
-        lignes += [(-n - 1, [f"{chemin.name} (ajoutée à l'enregistrement)", "", ""])
+        lignes += [(-n - 1, [tr("{0} (ajoutée à l'enregistrement)", chemin.name), "", ""])
                    for n, chemin in enumerate(self._factures_en_attente)]
         for ident, (nom, jour, montant) in lignes:
             rendus[ident] = Rendu("factures", nom, jour, montant)
@@ -480,7 +483,7 @@ class DialogueAchat(Panneau):
                                             Qt.TransformationMode.SmoothTransformation)))
         item.setData(Qt.ItemDataRole.UserRole, photo_id)
         item.setData(Qt.ItemDataRole.UserRole + 1, str(chemin))
-        item.setToolTip(f"{chemin.name} (double-cliquez pour l'ouvrir)")
+        item.setToolTip(tr("{0} (double-cliquez pour l'ouvrir)", chemin.name))
         self.liste_photos.addItem(item)
 
     def _ajouter_photos(self, fichiers: list[Path]) -> None:
@@ -491,7 +494,7 @@ class DialogueAchat(Panneau):
                 self._photos_en_attente.append(Path(fichier))   # copiées à l'enregistrement
         self._charger_fichiers()
         message(f"{pluriel(len(fichiers), 'photo ajoutée', 'photos ajoutées')}"
-                + ("" if self.achat_id else " : copie dans l'appli à l'enregistrement de l'achat") + ".", "ok")
+                + ("" if self.achat_id else tr(" : copie dans l'appli à l'enregistrement de l'achat")) + ".", "ok")
 
     def _ajouter_factures(self, fichiers: list[Path]) -> None:
         for fichier in fichiers:
@@ -501,15 +504,15 @@ class DialogueAchat(Panneau):
                 self._factures_en_attente.append(Path(fichier))
         self._charger_fichiers()
         message(f"{pluriel(len(fichiers), 'facture ajoutée', 'factures ajoutées')}"
-                + ("" if self.achat_id else " : copie dans l'appli à l'enregistrement de l'achat") + ".", "ok")
+                + ("" if self.achat_id else tr(" : copie dans l'appli à l'enregistrement de l'achat")) + ".", "ok")
         if self.achat_id:
             self.ctx.modifie.emit()
 
     def _ouvrir_photo(self) -> None:
         item = self.liste_photos.currentItem() or (self.liste_photos.item(0) if self.liste_photos.count() == 1 else None)
         if item is None:
-            message("Choisissez d'abord une photo dans la liste." if self.liste_photos.count()
-                    else "Aucune photo : ajoutez-en avec la zone ci-dessus.", "orange")
+            message(tr("Choisissez d'abord une photo dans la liste.") if self.liste_photos.count()
+                    else tr("Aucune photo : ajoutez-en avec la zone ci-dessus."), "orange")
             return
         photo_id = item.data(Qt.ItemDataRole.UserRole)
         retirer = (lambda: self._retirer_photo(photo_id, item.data(Qt.ItemDataRole.UserRole + 1)))
@@ -525,15 +528,15 @@ class DialogueAchat(Panneau):
             self._photos_en_attente = [p for p in self._photos_en_attente if str(p) != chemin]
             self._charger_fichiers()
         else:
-            supprimer_avec_annulation(self.db, "Photo retirée.", lambda: achats.supprimer_photo(self.db, photo_id),
+            supprimer_avec_annulation(self.db, tr("Photo retirée."), lambda: achats.supprimer_photo(self.db, photo_id),
                                       self._charger_fichiers)
 
     def _ouvrir_facture(self, facture_id) -> None:
         if facture_id is None and self.factures.rowCount() == 1:
             facture_id = self.factures.item(0, 0).data(Qt.ItemDataRole.UserRole)
         if facture_id is None:
-            message("Choisissez d'abord une facture dans la liste." if self.factures.rowCount()
-                    else "Aucune facture : ajoutez-en avec la zone ci-dessus.", "orange")
+            message(tr("Choisissez d'abord une facture dans la liste.") if self.factures.rowCount()
+                    else tr("Aucune facture : ajoutez-en avec la zone ci-dessus."), "orange")
             return
         if facture_id < 0:
             ouvrir_fichier(self._factures_en_attente[-facture_id - 1])
@@ -542,7 +545,7 @@ class DialogueAchat(Panneau):
         if facture and facture["fichier"]:
             ouvrir_fichier(facture["fichier"], retirer=lambda: self._delier_facture(facture_id))
         else:
-            message("Cette facture n'a pas de fichier enregistré.", "orange")
+            message(tr("Cette facture n'a pas de fichier enregistré."), "orange")
 
     def _lier_facture(self) -> None:
         lignes = self.db.tous(
@@ -551,13 +554,13 @@ class DialogueAchat(Panneau):
             "(SELECT facture_id FROM achat_factures WHERE achat_id = ?) ORDER BY f.date_facture DESC",
             (self.achat_id or -1,))
         if not lignes:
-            informer(self, "Lier une facture", "Aucune autre facture enregistrée : ajoutez un fichier avec la zone "
-                                               "« Factures ».")
+            informer(self, tr("Lier une facture"), tr("Aucune autre facture enregistrée : ajoutez un fichier avec la zone "
+                                               "« Factures »."))
             return
-        choix = [(l["id"], f"{date_fr(l['date_facture'])}, {l['magasin'] or '?'}, {l['numero_facture'] or 'sans numéro'}"
+        choix = [(l["id"], f"{date_fr(l['date_facture'])}, {l['magasin'] or '?'}, {l['numero_facture'] or tr('sans numéro')}"
                            f", {euro(l['total_ttc'])}") for l in lignes]
-        reponse = Formulaire.demander(self, "Lier une facture", [Champ("facture", "Facture", "choix", choix)],
-                                      texte_bouton="Lier", largeur=560)
+        reponse = Formulaire.demander(self, tr("Lier une facture"), [Champ("facture", tr("Facture"), "choix", choix)],
+                                      texte_bouton=tr("Lier"), largeur=560)
         if not reponse:
             return
         if self.achat_id:
@@ -565,7 +568,7 @@ class DialogueAchat(Panneau):
                              (self.achat_id, reponse["facture"]))
         else:
             self._factures_a_lier.append(reponse["facture"])
-            message("La facture sera liée à l'enregistrement de l'achat.", "ok")
+            message(tr("La facture sera liée à l'enregistrement de l'achat."), "ok")
         self._charger_fichiers()
 
     def _delier_facture(self, facture_id=None) -> None:
@@ -577,7 +580,7 @@ class DialogueAchat(Panneau):
         elif self.achat_id:
             self.db.executer("DELETE FROM achat_factures WHERE achat_id = ? AND facture_id = ?",
                              (self.achat_id, facture_id))
-            message("Facture déliée (elle reste dans la page Factures).", "ok")
+            message(tr("Facture déliée (elle reste dans la page Factures)."), "ok")
         self._charger_fichiers()
 
     # --- enregistrement -------------------------------------------------------------------
@@ -590,7 +593,7 @@ class DialogueAchat(Panneau):
             "date_achat": self.date_achat.valeur(), "date_reception": self.date_reception.valeur(),
             "prix_ttc": self.prix.valeur(), "tva": self.tva.valeur(), "magasin_id": self.magasin.valeur(),
             "numero_commande": self.numero_commande.text().strip(),
-            "moyen_paiement": self.paiement.currentText().strip(),
+            "moyen_paiement": origine(self.paiement.currentText().strip()),
             "en_ligne": self.en_ligne.isChecked(), "occasion": bool(self.occasion.valeur()),
             "garantie_commerciale_mois": self.garantie_mois.valeur(), "lieu_stockage": self.lieu.text().strip(),
             "etat": self.etat.valeur(), "notes": self.notes.toPlainText().strip(), "lien": self.lien.text().strip(),
@@ -603,7 +606,7 @@ class DialogueAchat(Panneau):
     def _enregistrer(self) -> None:
         nom = self.nom.text().strip()
         if not nom:
-            self.message.setText("Le nom est obligatoire.")
+            self.message.setText(tr("Le nom est obligatoire."))
             definir_niveau(self.message, "rouge")
             self.message.show()
             return
@@ -622,7 +625,7 @@ class DialogueAchat(Panneau):
                              (self.achat_id, facture_id))
         self._photos_en_attente, self._factures_en_attente, self._factures_a_lier = [], [], []
         self.ctx.modifie.emit()
-        message(f"Achat « {nom} » enregistré.", "ok")
+        message(tr("Achat « {0} » enregistré.", nom), "ok")
         self.accept()
 
 
@@ -649,8 +652,8 @@ def supprimer_achat(ctx, achat_id: int) -> None:
     achat = ctx.db.lire("achats", achat_id)
     if achat is None:
         return
-    supprimer_avec_annulation(ctx.db, f"« {achat['nom']} » supprimé (les factures liées restent dans la page "
-                                      "Factures).", lambda: achats.supprimer(ctx.db, achat_id), ctx.modifie.emit)
+    supprimer_avec_annulation(ctx.db, tr("« {0} » supprimé (les factures liées restent dans la page Factures).",
+                                         achat['nom']), lambda: achats.supprimer(ctx.db, achat_id), ctx.modifie.emit)
 
 
 class DialoguePanne(Panneau):
@@ -661,7 +664,7 @@ class DialoguePanne(Panneau):
         self.ctx, self.db, self.achat_id = ctx, ctx.db, achat_id
         fiche = sav.fiche_panne(self.db, achat_id)
         achat, garantie, magasin = fiche["achat"], fiche["garantie"], fiche["magasin"]
-        self.setWindowTitle("Si ça tombe en panne")
+        self.setWindowTitle(tr("Si ça tombe en panne"))
         self.setMinimumWidth(620)
 
         grille = Groupe()
@@ -670,46 +673,47 @@ class DialoguePanne(Panneau):
         def ligne(nom: str, valeur) -> None:
             valeur.setAlignment(a_droite)
             grille.addRow(nom, valeur)
-        ligne("Garantie", etiquette(garantie.texte, niveau=garantie.niveau, retour_ligne=True))
+        ligne(tr("Garantie"), etiquette(garantie.texte, niveau=garantie.niveau, retour_ligne=True))
         if garantie.fin_legale:
-            detail = f"légale jusqu'au {date_fr(garantie.fin_legale)}"
+            detail = tr("légale jusqu'au {0}", date_fr(garantie.fin_legale))
             if garantie.fin_commerciale:
-                detail += f", commerciale jusqu'au {date_fr(garantie.fin_commerciale)}"
-            ligne("Détail", etiquette(detail, "discret", retour_ligne=True))
-        ligne("Date d'achat", etiquette(date_fr(achat["date_achat"]) + (f" (reçu le {date_fr(achat['date_reception'])})"
+                detail += tr(", commerciale jusqu'au {0}", date_fr(garantie.fin_commerciale))
+            ligne(tr("Détail"), etiquette(detail, "discret", retour_ligne=True))
+        ligne(tr("Date d'achat"), etiquette(date_fr(achat["date_achat"]) + (tr(" (reçu le {0})",
+                                                                           date_fr(achat['date_reception']))
                                                                         if achat["date_reception"] else "")))
-        ligne("Numéro de série", self._copiable(achat["numero_serie"] or "non renseigné"))
+        ligne(tr("Numéro de série"), self._copiable(achat["numero_serie"] or tr("non renseigné")))
         if achat["numero_commande"]:
-            ligne("Numéro de commande", self._copiable(achat["numero_commande"]))
+            ligne(tr("Numéro de commande"), self._copiable(achat["numero_commande"]))
         if magasin:
             contact = [magasin["nom"]] + [magasin[c] for c in ("telephone", "email", "site", "adresse", "sav")
                                            if magasin[c]]
-            ligne("Magasin", self._copiable("\n".join(contact)))
+            ligne(tr("Magasin"), self._copiable("\n".join(contact)))
         else:
-            ligne("Magasin", etiquette("non renseigné", "discret"))
+            ligne(tr("Magasin"), etiquette(tr("non renseigné"), "discret"))
         factures = fiche["factures"]
         if factures:
             for f in factures:
-                grille.addRow(f"Facture {f['numero_facture'] or ''}".strip(), bouton(
-                    "Ouvrir la facture", lambda chemin=f["fichier"]: ouvrir_fichier(chemin or ""),
-                    aide="Afficher la facture dans l'appli", court=True))
+                grille.addRow(tr("Facture {0}", f['numero_facture'] or '').strip(), bouton(
+                    tr("Ouvrir la facture"), lambda chemin=f["fichier"]: ouvrir_fichier(chemin or ""),
+                    aide=tr("Afficher la facture dans l'appli"), court=True))
         else:
-            ligne("Facture", etiquette("aucune facture liée à cet achat", "discret"))
+            ligne(tr("Facture"), etiquette(tr("aucune facture liée à cet achat"), "discret"))
 
         self.message = QPlainTextEdit(fiche["message"])
         self.message.setMinimumHeight(170)
         self.message.setObjectName("nu")
         self.confirmation = etiquette("", "petit", niveau="ok")
-        carte = Carte("Message pour le SAV, prêt à copier", 12)
+        carte = Carte(tr("Message pour le SAV, prêt à copier"), 12)
         carte.ajouter(self.message)
-        note = etiquette("Rappels indicatifs, pas des conseils juridiques.", "aide")
+        note = etiquette(tr("Rappels indicatifs, pas des conseils juridiques."), "aide")
         note.setContentsMargins(16, 0, 16, 0)
         contenu = QWidget()
         contenu.setLayout(colonne(etiquette(achat["nom"], "titre2", retour_ligne=True), grille, carte, note, None,
                                   espace=16))
         contenu.layout().setContentsMargins(22, 0, 22, 14)
-        boutons = rangee(bouton("Ouvrir un dossier SAV", self._ouvrir_dossier), self.confirmation, None,
-                         bouton("Fermer", self.accept), bouton("Copier le message", self._copier, principal=True))
+        boutons = rangee(bouton(tr("Ouvrir un dossier SAV"), self._ouvrir_dossier), self.confirmation, None,
+                         bouton(tr("Fermer"), self.accept), bouton(tr("Copier le message"), self._copier, principal=True))
         boutons.setContentsMargins(22, 0, 22, 18)
         self.setLayout(colonne(zone_defilante(contenu), boutons, espace=10))
         self.layout().setStretch(0, 1)
@@ -722,7 +726,7 @@ class DialoguePanne(Panneau):
 
     def _copier(self) -> None:
         QGuiApplication.clipboard().setText(self.message.toPlainText())
-        self.confirmation.setText("Message copié.")
+        self.confirmation.setText(tr("Message copié."))
 
     def _ouvrir_dossier(self) -> None:
         if modifier_dossier_sav(self, self.ctx, achat_id=self.achat_id):
@@ -736,7 +740,7 @@ class DialogueSAV(Panneau):
         super().__init__(parent)
         self.ctx, self.db, self.dossier_id = ctx, ctx.db, dossier_id
         dossier = dict(self.db.lire("sav_dossiers", dossier_id)) if dossier_id else {}
-        self.setWindowTitle("Dossier SAV" if dossier_id else "Nouveau dossier SAV")
+        self.setWindowTitle(tr("Dossier SAV") if dossier_id else tr("Nouveau dossier SAV"))
         self.setMinimumWidth(620)
 
         objets = [(a["id"], a["nom"]) for a in self.db.tous("SELECT id, nom FROM achats ORDER BY nom COLLATE NOCASE")]
@@ -747,51 +751,51 @@ class DialogueSAV(Panneau):
         self.description.setMaximumHeight(90)
         self.date_envoi = ChampDate(dossier.get("date_envoi"))
         self.numero = QLineEdit(dossier.get("numero_dossier") or "")
-        self.statut = ChampChoix([(s, s.capitalize()) for s in sav.STATUTS], dossier.get("statut") or "ouvert")
+        self.statut = ChampChoix([(s, donnee(s).capitalize()) for s in sav.STATUTS], dossier.get("statut") or "ouvert")
 
         grille = Groupe()
-        grille.addRow("Objet *", self.objet)
-        grille.addRow("Statut", self.statut)
-        grille.addRow("Date de la panne", self.date_panne)
-        grille.addRow("Date d'envoi", self.date_envoi)
-        grille.addRow("Numéro de dossier", self.numero)
-        grille.addRow("Description", self.description)
+        grille.addRow(tr("Objet *"), self.objet)
+        grille.addRow(tr("Statut"), self.statut)
+        grille.addRow(tr("Date de la panne"), self.date_panne)
+        grille.addRow(tr("Date d'envoi"), self.date_envoi)
+        grille.addRow(tr("Numéro de dossier"), self.numero)
+        grille.addRow(tr("Description"), self.description)
 
         contenu = colonne(grille, espace=16)
         contenu.setContentsMargins(22, 0, 22, 14)
         if dossier_id:
             self.historique = QListWidget()
             self.note = QLineEdit()
-            self.note.setPlaceholderText("Ajouter une note à l'historique (appel, courrier, réponse du SAV...)")
+            self.note.setPlaceholderText(tr("Ajouter une note à l'historique (appel, courrier, réponse du SAV...)"))
             self.note.returnPressed.connect(self._ajouter_note)
             self.pieces = QListWidget()
             self.pieces.setFixedHeight(104)
             self.historique.setFixedHeight(130)
             self.pieces.itemDoubleClicked.connect(lambda item: self._ouvrir_piece())
-            self.depot = ZoneFichiers("Pièces jointes : tout type de fichier, plusieurs à la fois", ("*",),
-                                      "Joindre des fichiers…", "Joindre des fichiers")
+            self.depot = ZoneFichiers(tr("Pièces jointes : tout type de fichier, plusieurs à la fois"), ("*",),
+                                      tr("Joindre des fichiers…"), tr("Joindre des fichiers"))
             self.depot.fichiers.connect(self._joindre)
-            titre_historique = rangee(etiquette("Historique", "sousTitre"))
-            titre_pieces = rangee(etiquette("Pièces jointes", "sousTitre"), None,
-                                  bouton("Ouvrir", self._ouvrir_piece, aide="Afficher la pièce choisie dans l'appli",
+            titre_historique = rangee(etiquette(tr("Historique"), "sousTitre"))
+            titre_pieces = rangee(etiquette(tr("Pièces jointes"), "sousTitre"), None,
+                                  bouton(tr("Ouvrir"), self._ouvrir_piece, aide=tr("Afficher la pièce choisie dans l'appli"),
                                          court=True),
-                                  bouton("Retirer", self._retirer_piece, danger=True, court=True))
+                                  bouton(tr("Retirer"), self._retirer_piece, danger=True, court=True))
             for titre in (titre_historique, titre_pieces):
                 titre.setContentsMargins(16, 0, 0, 0)
             contenu.addLayout(colonne(titre_historique, self.historique,
-                                      rangee(self.note, bouton("Ajouter", self._ajouter_note)), espace=8))
+                                      rangee(self.note, bouton(tr("Ajouter"), self._ajouter_note)), espace=8))
             contenu.addLayout(colonne(titre_pieces, self.pieces, self.depot, espace=8))
             self._charger()
         else:
-            note = etiquette("L'historique et les pièces jointes seront disponibles après la création.", "aide",
+            note = etiquette(tr("L'historique et les pièces jointes seront disponibles après la création."), "aide",
                              retour_ligne=True)
             note.setContentsMargins(16, 0, 16, 0)
             contenu.addWidget(note)
             contenu.addStretch(1)
         self.message = etiquette("", niveau="rouge")
         self.message.hide()
-        self.b_enregistrer = bouton("Enregistrer", self._enregistrer, principal=True)
-        boutons = rangee(self.message, None, bouton("Fermer" if dossier_id else "Annuler", self.reject),
+        self.b_enregistrer = bouton(tr("Enregistrer"), self._enregistrer, principal=True)
+        boutons = rangee(self.message, None, bouton(tr("Fermer") if dossier_id else tr("Annuler"), self.reject),
                          self.b_enregistrer)
         boutons.setContentsMargins(22, 0, 22, 18)
         page = QWidget()
@@ -814,7 +818,7 @@ class DialogueSAV(Panneau):
     def _ouvrir_piece(self) -> None:
         item = self.pieces.currentItem() or (self.pieces.item(0) if self.pieces.count() == 1 else None)
         if item is None:
-            message("Choisissez d'abord une pièce jointe." if self.pieces.count() else "Aucune pièce jointe.", "orange")
+            message(tr("Choisissez d'abord une pièce jointe.") if self.pieces.count() else tr("Aucune pièce jointe."), "orange")
             return
         ouvrir_fichier(item.data(Qt.ItemDataRole.UserRole), item.text(),
                        retirer=lambda: self._retirer_piece(item.data(Qt.ItemDataRole.UserRole + 1)))
@@ -825,7 +829,7 @@ class DialogueSAV(Panneau):
             if item is None:
                 return
             piece_id = item.data(Qt.ItemDataRole.UserRole + 1)
-        supprimer_avec_annulation(self.db, "Pièce jointe retirée.", lambda: sav.supprimer_piece(self.db, piece_id),
+        supprimer_avec_annulation(self.db, tr("Pièce jointe retirée."), lambda: sav.supprimer_piece(self.db, piece_id),
                                   self._charger)
 
     def _ajouter_note(self) -> None:
@@ -842,7 +846,7 @@ class DialogueSAV(Panneau):
 
     def _enregistrer(self) -> None:
         if self.objet.valeur() is None:
-            self.message.setText("Choisissez l'objet concerné (ajoutez-le d'abord dans les Achats).")
+            self.message.setText(tr("Choisissez l'objet concerné (ajoutez-le d'abord dans les Achats)."))
             self.message.show()
             return
         donnees = {"date_panne": self.date_panne.valeur(), "description": self.description.toPlainText().strip(),

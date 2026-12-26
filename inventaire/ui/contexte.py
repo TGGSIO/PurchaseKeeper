@@ -16,6 +16,7 @@ from ..base import Base
 from .composants import bouton, etiquette, rangee
 from .controles import BoutonIcone, Entree, MenuFlou, Surface
 from .hote import hote
+from ..langues import tr
 
 
 class _Signaux(QObject):
@@ -134,7 +135,7 @@ class Contexte(QObject):
             bandeau.ferme.connect(lambda ident=rappel["id"]: self._rappels_affiches.pop(ident, None))
             h.bandeau(bandeau)
         if not self.fenetre_visible():
-            self._notification_windows(rappel["titre"], "Ouvrez l'appli pour « Reporter » ou « Fait ».",
+            self._notification_windows(rappel["titre"], tr("Ouvrez l'appli pour « Reporter » ou « Fait »."),
                                        "attention")
 
     def _message(self, texte: str, niveau: str) -> None:
@@ -162,12 +163,12 @@ class BandeauRappel(Surface):
         self.rappel_id = rappel["id"]
         details = ", ".join(x for x in (rappels.libelle_lien(ctx.db, rappel), rappel["notes"] or "") if x)
         texte = etiquette(rappel["titre"] + (f" : {details}" if details else ""), retour_ligne=True)
-        reporter = bouton("Reporter", court=True)
+        reporter = bouton(tr("Reporter"), court=True)
         reporter.clicked.connect(lambda _=False: MenuFlou.montrer(reporter, [
             Entree(libelle, lambda d=duree: self._reporter(d)) for libelle, duree in rappels.REPORTS.items()],
             a_droite=True))
-        masquer = BoutonIcone("croix", "Masquer (le rappel reste à faire)", self.fermer, 28, 14)
-        self.setLayout(rangee(texte, reporter, bouton("Fait", self._fait, principal=True, court=True), masquer))
+        masquer = BoutonIcone("croix", tr("Masquer (le rappel reste à faire)"), self.fermer, 28, 14)
+        self.setLayout(rangee(texte, reporter, bouton(tr("Fait"), self._fait, principal=True, court=True), masquer))
         self.layout().setStretch(0, 1)
         self.layout().setContentsMargins(16, 10, 10, 10)
 

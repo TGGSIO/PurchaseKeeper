@@ -17,6 +17,7 @@ from datetime import date
 from ..factures.resume_commande import ArticleResume, Resume, fusionner, marketplace, variantes
 from . import controles
 from .verification import Erreur, avec_corrections
+from ..langues import tr
 
 TACHE = "[tache:resume-commande]"
 SYSTEME = (
@@ -55,13 +56,14 @@ def lire(client, images: list[bytes], texte_ocr: str, corrections: int = 2,
 def analyser(donnees: dict, texte: str, aujourd_hui: date) -> tuple[Resume, list[Erreur]]:
     r, erreurs = Resume(texte=texte), []
     if not isinstance(donnees, dict):
-        return r, [Erreur("", "la réponse doit être un objet JSON")]
+        return r, [Erreur("", tr("la réponse doit être un objet JSON"))]
     present = sum(c.isalnum() for c in texte or "") >= 40      # texte OCR utilisable pour contrôler
 
     numero = str(donnees.get("numero_commande") or "").strip()
     if numero:
         if present and not controles.identifiant_present(numero, texte):
-            erreurs.append(Erreur("numero", f"le numéro de commande « {numero} » n'apparaît pas sur les captures"))
+            erreurs.append(Erreur("numero", tr("le numéro de commande « {0} » n'apparaît pas sur les captures",
+                                               numero)))
         r.numero = numero
     r.marketplace = marketplace(texte, r.numero)
     for cle, champ in (("date_commande", "date_commande"), ("date_livraison", "date_livraison")):
@@ -75,9 +77,9 @@ def analyser(donnees: dict, texte: str, aujourd_hui: date) -> tuple[Resume, list
     vendeur = str(donnees.get("vendeur") or "").strip()
     if vendeur:
         if vendeur.lower() in ("aliexpress", "temu", "shein"):
-            erreurs.append(Erreur("vendeur", "« vendeur » doit être le nom de la boutique, pas la marketplace"))
+            erreurs.append(Erreur("vendeur", tr("« vendeur » doit être le nom de la boutique, pas la marketplace")))
         elif present and not controles.texte_present(vendeur, texte, seuil=0.8):
-            erreurs.append(Erreur("vendeur", f"le vendeur « {vendeur} » n'apparaît pas sur les captures"))
+            erreurs.append(Erreur("vendeur", tr("le vendeur « {0} » n'apparaît pas sur les captures", vendeur)))
         r.vendeur = vendeur
     for cle, champ in (("sous_total", "sous_total"), ("rabais", "rabais"), ("frais_expedition", "port"),
                        ("total", "total")):
@@ -86,7 +88,8 @@ def analyser(donnees: dict, texte: str, aujourd_hui: date) -> tuple[Resume, list
             continue
         n = abs(n)
         if present and n and not _lu(n, texte):
-            erreurs.append(Erreur(champ, f"{cle.replace('_', ' ')} : {controles.euro(n)} n'apparaît pas sur les captures"))
+            erreurs.append(Erreur(champ, tr("{0} : {1} n'apparaît pas sur les captures", cle.replace('_', ' '),
+                                            controles.euro(n))))
         setattr(r, champ, round(n, 2))
     paiement = str(donnees.get("moyen_paiement") or "").strip()
     r.paiement = next((p for p in PAIEMENTS if p.lower() == paiement.lower()), "Carte bancaire" if paiement else "")
@@ -97,19 +100,20 @@ def analyser(donnees: dict, texte: str, aujourd_hui: date) -> tuple[Resume, list
         unitaire = controles.lire_nombre(article.get("prix_unitaire"))
         nom = str(article["nom"]).strip()
         if present and not controles.texte_present(nom, texte, seuil=0.6):
-            erreurs.append(Erreur("articles", f"l'article « {nom[:50]} » n'apparaît pas sur les captures"))
+            erreurs.append(Erreur("articles", tr("l'article « {0} » n'apparaît pas sur les captures", nom[:50])))
         if unitaire is not None and present and not _lu(unitaire, texte):
-            erreurs.append(Erreur("articles", f"le prix {controles.euro(unitaire)} de « {nom[:40]} » n'apparaît pas"))
+            erreurs.append(Erreur("articles", tr("le prix {0} de « {1} » n'apparaît pas", controles.euro(unitaire),
+                                                 nom[:40])))
         r.articles.append(ArticleResume(nom[:300], max(1, int(quantite)), unitaire))
     if r.articles and r.total is not None and all(a.prix is not None for a in r.articles):
         somme = round(sum(a.prix for a in r.articles), 2)
         if r.sous_total is not None and abs(somme - r.sous_total) > 0.05:
-            erreurs.append(Erreur("articles", f"les articles font {controles.euro(somme)} mais le sous-total est "
-                                              f"{controles.euro(r.sous_total)}"))
+            erreurs.append(Erreur("articles", tr("les articles font {0} mais le sous-total est {1}",
+                                                 controles.euro(somme), controles.euro(r.sous_total))))
         elif not r.coherent:
-            erreurs.append(Erreur("total", f"articles {controles.euro(somme)} + port {controles.euro(r.port or 0)} − "
-                                           f"rabais {controles.euro(r.rabais or 0)} ne font pas le total payé "
-                                           f"{controles.euro(r.total)}"))
+            erreurs.append(Erreur("total", tr("articles {0} + port {1} − rabais {2} ne font pas le total "
+                                              "payé {3}", controles.euro(somme), controles.euro(r.port or 0),
+                                              controles.euro(r.rabais or 0), controles.euro(r.total))))
     return r, erreurs
 
 

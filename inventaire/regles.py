@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from .outils import date_fr, en_date, pluriel
+from .langues import tr
 
 JOURS_RETRACTATION = 14
 ALERTES_RETOUR = (7, 3, 1)        # jours avant la fin du délai de retour
@@ -42,7 +43,7 @@ def duree_humaine(debut: date, fin: date) -> str:
     if ans:
         morceaux.append(pluriel(ans, "an"))
     if mois:
-        morceaux.append(f"{mois} mois")
+        morceaux.append(tr("{0} mois", mois))
     if not ans and (jours or not mois):
         morceaux.append(pluriel(jours, "jour"))
     return " ".join(morceaux)
@@ -73,21 +74,21 @@ def info_retour(en_ligne: bool, date_reception, aujourd_hui: date | None = None)
     aujourd_hui = aujourd_hui or date.today()
     if not en_ligne:
         return InfoRetour(False, None, None, "aucun",
-                          "Achat en magasin : pas de droit de rétractation légal")
+                          tr("Achat en magasin : pas de droit de rétractation légal"))
     fin = fin_retractation(date_reception)
     if fin is None:
         return InfoRetour(True, None, None, "attente",
-                          "Pas encore reçu : le délai de 14 jours n'a pas commencé")
+                          tr("Pas encore reçu : le délai de 14 jours n'a pas commencé"))
     jours = (fin - aujourd_hui).days
     if jours < 0:
-        return InfoRetour(True, fin, jours, "depasse", "Délai dépassé")
+        return InfoRetour(True, fin, jours, "depasse", tr("Délai dépassé"))
     if jours == 0:
-        return InfoRetour(True, fin, jours, "rouge", "Dernier jour pour le retour !")
+        return InfoRetour(True, fin, jours, "rouge", tr("Dernier jour pour le retour !"))
     if jours <= 3:
-        return InfoRetour(True, fin, jours, "rouge", f"Plus que {pluriel(jours, 'jour')} !")
+        return InfoRetour(True, fin, jours, "rouge", tr("Plus que {0} !", pluriel(jours, 'jour')))
     if jours <= 7:
-        return InfoRetour(True, fin, jours, "orange", f"Plus que {jours} jours !")
-    return InfoRetour(True, fin, jours, "ok", f"Retour possible encore {jours} jours")
+        return InfoRetour(True, fin, jours, "orange", tr("Plus que {0} jours !", jours))
+    return InfoRetour(True, fin, jours, "ok", tr("Retour possible encore {0} jours", jours))
 
 
 # --- Garanties ----------------------------------------------------------------------------
@@ -117,18 +118,18 @@ def info_garantie(date_achat, date_reception, occasion: bool, mois_commerciale: 
     aujourd_hui = aujourd_hui or date.today()
     debut = en_date(date_reception) or en_date(date_achat)
     if debut is None:
-        return InfoGarantie(None, None, None, None, None, "inconnue", "Date d'achat inconnue")
+        return InfoGarantie(None, None, None, None, None, "inconnue", tr("Date d'achat inconnue"))
     fin_legale = ajouter_mois(debut, 12 if occasion else 24)
     fin_commerciale = ajouter_mois(debut, int(mois_commerciale)) if mois_commerciale else None
     fin = max(fin_legale, fin_commerciale) if fin_commerciale else fin_legale
     jours = (fin - aujourd_hui).days
     if jours < 0:
         return InfoGarantie(debut, fin_legale, fin_commerciale, fin, jours, "rouge",
-                            f"Garantie expirée depuis le {date_fr(fin)}")
-    reste = "dernier jour" if jours == 0 else f"il reste {duree_humaine(aujourd_hui, fin)}"
+                            tr("Garantie expirée depuis le {0}", date_fr(fin)))
+    reste = tr("dernier jour") if jours == 0 else tr("il reste {0}", duree_humaine(aujourd_hui, fin))
     niveau = "orange" if jours < SEUIL_GARANTIE_ORANGE else "ok"
     return InfoGarantie(debut, fin_legale, fin_commerciale, fin, jours, niveau,
-                        f"Garantie jusqu'au {date_fr(fin)} ({reste})")
+                        tr("Garantie jusqu'au {0} ({1})", date_fr(fin), reste))
 
 
 # --- Revente ------------------------------------------------------------------------------
@@ -172,9 +173,9 @@ def resultat_vente(prix_achat: float | None, prix_vente: float | None, frais: fl
 
 # --- Répétitions --------------------------------------------------------------------------
 
-REPETITIONS = {"aucune": "Aucune", "semaine": "Chaque semaine", "mois": "Chaque mois", "an": "Chaque année"}
-FREQUENCES = {"hebdomadaire": "Chaque semaine", "mensuel": "Chaque mois",
-              "trimestriel": "Tous les 3 mois", "annuel": "Chaque année"}
+REPETITIONS = {"aucune": tr("Aucune"), "semaine": tr("Chaque semaine"), "mois": tr("Chaque mois"), "an": tr("Chaque année")}
+FREQUENCES = {"hebdomadaire": tr("Chaque semaine"), "mensuel": tr("Chaque mois"),
+              "trimestriel": tr("Tous les 3 mois"), "annuel": tr("Chaque année")}
 
 
 def occurrence_suivante(d: date, repetition: str) -> date | None:

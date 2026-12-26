@@ -23,16 +23,17 @@ from .decoupage import Document
 from .enregistrement import LigneSaisie, Saisie
 from .extraction import Extraction, frais_de_port, extraire
 from .lecture import Lecture
+from ..langues import tr
 
 # Contrôles (clé, libellé) dans l'ordre d'affichage.
 CONTROLES = {
-    "lecture": "Texte lu",
-    "magasin": "Magasin",
-    "date": "Date",
-    "articles": "Articles",
-    "total": "Total cohérent avec les lignes",
-    "chiffres": "Chiffres retrouvés dans la facture",
-    "doublon": "Pas de doublon",
+    "lecture": tr("Texte lu"),
+    "magasin": tr("Magasin"),
+    "date": tr("Date"),
+    "articles": tr("Articles"),
+    "total": tr("Total cohérent avec les lignes"),
+    "chiffres": tr("Chiffres retrouvés dans la facture"),
+    "doublon": tr("Pas de doublon"),
 }
 
 
@@ -62,35 +63,36 @@ def evaluer(db: Base, lu: Lecture, extraction: Extraction, empreinte: str,
     ajouter = resultat.controles.append
 
     lisible = lu.methode != "aucune" and sum(c.isalnum() for c in texte) >= 40
-    ajouter(("lecture", lisible, "" if lisible else (lu.avertissement or "aucun texte lisible")))
+    ajouter(("lecture", lisible, "" if lisible else (lu.avertissement or tr("aucun texte lisible"))))
 
     coordonnees = any((e.adresse, e.telephone, e.email, e.site))
     magasin_ok = bool(e.magasin.strip()) and (e.magasin_connu or coordonnees)
     ajouter(("magasin", magasin_ok, "" if magasin_ok else
-             ("magasin introuvable" if not e.magasin.strip() else f"magasin « {e.magasin} » incertain (inconnu, sans coordonnées)")))
+             (tr("magasin introuvable") if not e.magasin.strip() else tr("magasin « {0} » incertain (inconnu, sans "
+                                                                     "coordonnées)", e.magasin))))
 
     if e.date is None:
-        ajouter(("date", False, "date introuvable"))
+        ajouter(("date", False, tr("date introuvable")))
     elif e.date.year < 2000 or e.date > aujourd_hui + timedelta(days=3):
-        ajouter(("date", False, f"date {e.date:%d/%m/%Y} peu plausible"))
+        ajouter(("date", False, tr("date {0} peu plausible", f"{e.date:%d/%m/%Y}")))
     else:
         ajouter(("date", True, ""))
 
     montants = [l.prix for l in e.lignes if l.prix is not None]
     ajouter(("articles", bool(e.lignes) and len(montants) == len(e.lignes),
-             "" if e.lignes and len(montants) == len(e.lignes) else "articles introuvables ou sans prix"))
+             "" if e.lignes and len(montants) == len(e.lignes) else tr("articles introuvables ou sans prix")))
 
     if e.total is None:
-        ajouter(("total", False, "total introuvable"))
+        ajouter(("total", False, tr("total introuvable")))
     elif not montants:
-        ajouter(("total", False, "impossible de comparer le total à des lignes"))
+        ajouter(("total", False, tr("impossible de comparer le total à des lignes")))
     else:
         problemes = controles.controler_total(montants, e.total, port=frais_de_port(texte))
         ajouter(("total", not problemes, problemes[0] if problemes else ""))
 
     absents = [euro(n) for n in ([e.total] if e.total is not None else []) + montants
                if not controles.nombre_present(n, texte)]
-    ajouter(("chiffres", not absents, "" if not absents else "non retrouvés dans le texte : " + ", ".join(absents)))
+    ajouter(("chiffres", not absents, "" if not absents else tr("non retrouvés dans le texte : ") + ", ".join(absents)))
 
     doublons = enregistrement.chercher_doublons(db, e.numero_facture, e.total,
                                                 e.date.isoformat() if e.date else None, empreinte)
@@ -107,27 +109,27 @@ def evaluer_document(db: Base, lu: Lecture, doc: Document, empreinte: str, aujou
     resultat = Evaluation()
     ajouter = resultat.controles.append
     lisible = lu.methode != "aucune" and sum(c.isalnum() for c in texte) >= 40
-    ajouter(("lecture", lisible, "" if lisible else (lu.avertissement or "aucun texte lisible")))
+    ajouter(("lecture", lisible, "" if lisible else (lu.avertissement or tr("aucun texte lisible"))))
     coordonnees = any((e.adresse, e.telephone, e.email, e.site))
     magasin_ok = bool(e.magasin.strip()) and (e.magasin_connu or coordonnees)
     ajouter(("magasin", magasin_ok, "" if magasin_ok else
-             ("magasin introuvable" if not e.magasin.strip() else f"magasin « {e.magasin} » incertain")))
+             (tr("magasin introuvable") if not e.magasin.strip() else tr("magasin « {0} » incertain", e.magasin))))
     if e.date is None:
-        ajouter(("date", False, "date introuvable"))
+        ajouter(("date", False, tr("date introuvable")))
     elif e.date.year < 2000 or e.date > aujourd_hui + timedelta(days=3):
-        ajouter(("date", False, f"date {e.date:%d/%m/%Y} peu plausible"))
+        ajouter(("date", False, tr("date {0} peu plausible", f"{e.date:%d/%m/%Y}")))
     else:
         ajouter(("date", True, ""))
     if doc.nature == "justificatif":
         # Résumé de commande : sans numéro de commande, impossible de regrouper les captures ni d'éviter un doublon.
         numero = doc.extraction.numero_commande
         ajouter(("commande", bool(numero), "" if numero else
-                 "numéro de commande introuvable : glissez aussi la capture qui le montre"))
+                 tr("numéro de commande introuvable : glissez aussi la capture qui le montre")))
     complets = bool(doc.articles) and all(a.prix is not None for a in doc.articles)
-    ajouter(("articles", complets, "" if complets else "articles introuvables ou sans prix"))
+    ajouter(("articles", complets, "" if complets else tr("articles introuvables ou sans prix")))
     illisibles = [a for a in doc.articles if a.illisible and not a.nom.strip()]
     ajouter(("nom", not illisibles, "" if not illisibles else
-             "nom d'article illisible sur la capture : à saisir (champ en orange)"))
+             tr("nom d'article illisible sur la capture : à saisir (champ en orange)")))
     if doc.coherent:
         ajouter(("total", True, ""))
     else:
@@ -136,10 +138,10 @@ def evaluer_document(db: Base, lu: Lecture, doc: Document, empreinte: str, aujou
     # Une correction de montant UNIQUE n'empêche pas la création : l'achat garde le marqueur « à confirmer ».
     absents = chiffres_absents(doc)
     ajouter(("chiffres", not absents, "" if not absents else
-             "non retrouvés dans le texte, même relu en plus grand : " + ", ".join(euro(n) for n in absents)))
+             tr("non retrouvés dans le texte, même relu en plus grand : ") + ", ".join(euro(n) for n in absents)))
     raison = ""
     if empreinte and not sauf and db.valeur("SELECT id FROM factures WHERE empreinte = ?", (empreinte,)) is not None:
-        raison = "ce fichier a déjà été importé"
+        raison = tr("ce fichier a déjà été importé")
     raison = raison or commandes.doublon(db, doc, sauf)
     ajouter(("doublon", not raison, raison))
     return resultat
@@ -154,14 +156,14 @@ def chiffres_absents(doc: Document) -> list[float]:
     absents = []
     for n in nombres + [a.prix for a in lignes]:
         if round(n, 2) in corriges:
-            doc.confirmations[euro(n)] = "corrigé automatiquement, à confirmer"
+            doc.confirmations[euro(n)] = tr("corrigé automatiquement, à confirmer")
         elif controles.nombre_present(n, doc.texte):
-            doc.confirmations[euro(n)] = "lu sur le document"
+            doc.confirmations[euro(n)] = tr("lu sur le document")
         elif any(a.prix == n and a.quantite > 1 and controles.nombre_present(a.prix_unitaire, doc.texte) for a in lignes):
             a = next(a for a in lignes if a.prix == n)
-            doc.confirmations[euro(n)] = f"{a.quantite} × {euro(a.prix_unitaire)} lus sur le document"
+            doc.confirmations[euro(n)] = tr("{0} × {1} lus sur le document", a.quantite, euro(a.prix_unitaire))
         elif any(controles.nombre_present(n, t) for t in doc.relectures):
-            doc.confirmations[euro(n)] = "confirmé par la relecture agrandie"
+            doc.confirmations[euro(n)] = tr("confirmé par la relecture agrandie")
         else:
             absents.append(n)
     return absents
@@ -186,7 +188,7 @@ def creer_documents(db: Base, chemin: Path, documents: list[Document], nom_fichi
     total = sum(d.total or 0 for d in factures) - sum(d.total or 0 for d in documents if d.nature == "avoir")
     resume = f"{e.magasin}, {euro(total)}"
     if any(d.nature == "justificatif" for d in documents):
-        resume += " (justificatif d'achat)"
+        resume += tr(" (justificatif d'achat)")
     if len(documents) > 1:
         resume += f" ({pluriel(len(factures), 'facture')}"
         avoirs = len(documents) - len(factures)

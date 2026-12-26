@@ -1,6 +1,7 @@
 """Emplacements des fichiers de l'appli.
 
-- dossier de base : %LOCALAPPDATA%\\InventaireDepenses (fixe, contient config.json et le journal) ;
+- dossier de base : %LOCALAPPDATA%\\PurchaseKeeper, ou InventaireDepenses s'il existe déjà (ancien nom) ; il est
+  fixe et contient config.json et le journal ;
 - dossier des données : par défaut le dossier de base, modifiable dans les Paramètres.
   Il contient la base SQLite et les sous-dossiers factures, photos, pieces et sauvegardes.
 
@@ -15,7 +16,8 @@ import os
 import sys
 from pathlib import Path
 
-NOM_DOSSIER = "InventaireDepenses"
+NOM_DOSSIER = "PurchaseKeeper"
+ANCIEN_DOSSIER = "InventaireDepenses"             # nom jusqu'à la version 3.1 : s'il existe, il reste utilisé tel quel
 NOM_BASE = "inventaire.db"
 SOUS_DOSSIERS = ("factures", "photos", "pieces", "sauvegardes")
 
@@ -29,7 +31,8 @@ def dossier_base() -> Path:
         d = Path(force)
     else:
         racine = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
-        d = Path(racine) / NOM_DOSSIER
+        ancien = Path(racine) / ANCIEN_DOSSIER
+        d = ancien if ancien.is_dir() else Path(racine) / NOM_DOSSIER
     d.mkdir(parents=True, exist_ok=True)
     return d
 

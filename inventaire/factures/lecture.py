@@ -22,6 +22,7 @@ from pathlib import Path
 import pymupdf
 
 from .. import chemins
+from ..langues import tr
 
 EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png")
 PAGES_MAX = 20           # une commande livrée en plusieurs envois peut faire plusieurs factures dans un seul PDF
@@ -122,17 +123,17 @@ def trouver_tesseract_exe() -> str | None:
 def etat_ocr() -> tuple[bool, str]:
     """(disponible, explication) pour l'affichage dans les Paramètres et la page Factures."""
     if dossier_tessdata() is None:
-        return False, "Données de langue française introuvables (fra.traineddata)."
+        return False, tr("Données de langue française introuvables (fra.traineddata).")
     try:
         import tesserocr
-        return True, f"Tesseract {tesserocr.tesseract_version().split()[1]} intégré, français, hors ligne."
+        return True, tr("Tesseract {0} intégré, français, hors ligne.", tesserocr.tesseract_version().split()[1])
     except Exception:  # noqa: BLE001 - bibliothèque absente ou DLL impossible à charger
         pass
     exe = trouver_tesseract_exe()
     if exe:
-        return True, f"Tesseract installé sur ce PC ({exe}), français, hors ligne."
-    return False, ("Tesseract n'est pas disponible : les images et PDF scannés ne peuvent pas être lus. "
-                   "Installez-le avec la commande « winget install UB-Mannheim.TesseractOCR » puis relancez l'appli.")
+        return True, tr("Tesseract installé sur ce PC ({0}), français, hors ligne.", exe)
+    return False, (tr("Tesseract n'est pas disponible : les images et PDF scannés ne peuvent pas être lus. "
+                   "Installez-le avec la commande « winget install UB-Mannheim.TesseractOCR » puis relancez l'appli."))
 
 
 class _Ocr:
@@ -228,15 +229,15 @@ def lire_fichier(chemin: Path | str) -> Lecture:
     """Lit le texte d'une facture. Ne lève pas d'erreur : le problème éventuel est dans `avertissement`."""
     chemin = Path(chemin)
     if chemin.suffix.lower() not in EXTENSIONS:
-        return Lecture("", "aucune", 0, f"Type de fichier non pris en charge ({chemin.suffix}). "
-                                        "Formats acceptés : PDF, JPG, PNG.")
+        return Lecture("", "aucune", 0, tr("Type de fichier non pris en charge ({0}). Formats acceptés : "
+                                           "PDF, JPG, PNG.", chemin.suffix))
     try:
         document = ouvrir_document(chemin)
     except Exception as exc:  # noqa: BLE001 - fichier abîmé, protégé...
-        return Lecture("", "aucune", 0, f"Fichier illisible : {exc}")
+        return Lecture("", "aucune", 0, tr("Fichier illisible : {0}", exc))
     with document:
         if document.needs_pass:
-            return Lecture("", "aucune", 0, "Ce PDF est protégé par un mot de passe.")
+            return Lecture("", "aucune", 0, tr("Ce PDF est protégé par un mot de passe."))
         est_pdf = document.is_pdf
         nombre = min(document.page_count, PAGES_MAX)
         morceaux, methodes, avertissement = [], set(), ""
@@ -267,10 +268,10 @@ def lire_fichier(chemin: Path | str) -> Lecture:
             if ocr is not None:
                 ocr.fermer()
         if document.page_count > PAGES_MAX:
-            avertissement = (avertissement + f" Seules les {PAGES_MAX} premières pages ont été lues.").strip()
+            avertissement = (avertissement + tr(" Seules les {0} premières pages ont été lues.", PAGES_MAX)).strip()
     texte = SEPARATEUR_PAGES.join(morceaux) if any(morceaux) else ""     # pages vides gardées : numéros exacts
     if not texte.strip() and not avertissement:
-        avertissement = "Aucun texte n'a pu être lu sur ce document."
+        avertissement = tr("Aucun texte n'a pu être lu sur ce document.")
     methode = "ocr" if "ocr" in methodes else ("texte" if "texte" in methodes else "aucune")
     return Lecture(texte, methode, nombre, avertissement)
 

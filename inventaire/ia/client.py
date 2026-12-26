@@ -21,6 +21,7 @@ from datetime import datetime
 from pathlib import Path
 
 import requests
+from ..langues import tr
 
 URL = "http://127.0.0.1:11434"
 MODELE_DEFAUT = "gemma3:4b"
@@ -36,16 +37,16 @@ NOM_FICHIER = "ia.db"
 
 # Fonctions activables une à une dans les Paramètres.
 FONCTIONS = {
-    "factures": "Lecture de secours des factures (texte, image, noms d'articles)",
-    "classement": "Classement automatique (catégories, marques, doublons)",
-    "fiches": "Fiches complétées après une facture (nom court, marque, modèle, catégorie)",
+    "factures": tr("Lecture de secours des factures (texte, image, noms d'articles)"),
+    "classement": tr("Classement automatique (catégories, marques, doublons)"),
+    "fiches": tr("Fiches complétées après une facture (nom court, marque, modèle, catégorie)"),
     "questions": "Questions en français et ajout par une phrase",
     "textes": "Textes à ma place (SAV, réclamation, annonce de revente)",
     "analyses": "Bilans et conseils d'économies",
     "documents": "Lecture des garanties et manuels",
 }
 
-INDISPONIBLE = "IA locale non disponible"
+INDISPONIBLE = tr("IA locale non disponible")
 
 
 class IAIndisponible(Exception):
@@ -185,11 +186,11 @@ def lire_json(texte: str) -> dict:
     except ValueError:
         debut, fin = propre.find("{"), propre.rfind("}")
         if debut < 0 or fin <= debut:
-            raise ReponseIllisible("la réponse n'est pas du JSON") from None
+            raise ReponseIllisible(tr("la réponse n'est pas du JSON")) from None
         try:
             donnees = json.loads(propre[debut:fin + 1])
         except ValueError:
-            raise ReponseIllisible("la réponse n'est pas du JSON valide") from None
+            raise ReponseIllisible(tr("la réponse n'est pas du JSON valide")) from None
     if not isinstance(donnees, dict):
         raise ReponseIllisible("la réponse doit être un objet JSON { ... }")
     return donnees
@@ -276,13 +277,14 @@ class Client:
     def verifier(self) -> None:
         """Lève IAIndisponible avec une explication si l'IA ne peut pas servir maintenant."""
         if not self.reglages.actif:
-            raise IAIndisponible(f"{INDISPONIBLE} : l'IA locale est désactivée dans les Paramètres.")
+            raise IAIndisponible(tr("{0} : l'IA locale est désactivée dans les Paramètres.", INDISPONIBLE))
         modeles = self.modeles()
         if modeles is None:
-            raise IAIndisponible(f"{INDISPONIBLE} : Ollama ne répond pas sur ce PC (pas installé ou pas lancé).")
+            raise IAIndisponible(tr("{0} : Ollama ne répond pas sur ce PC (pas installé ou pas lancé).",
+                                    INDISPONIBLE))
         if not _modele_present(self.reglages.modele, modeles):
-            raise IAIndisponible(f"{INDISPONIBLE} : le modèle « {self.reglages.modele} » n'est pas installé "
-                                 f"(commande : ollama pull {self.reglages.modele}).")
+            raise IAIndisponible(tr("{0} : le modèle « {1} » n'est pas installé (commande : ollama pull {2}).",
+                                    INDISPONIBLE, self.reglages.modele, self.reglages.modele))
 
     def lit_les_images(self) -> bool:
         """Vrai si le modèle choisi sait lire une image (Ollama le dit dans /api/show)."""
@@ -333,9 +335,9 @@ class Client:
             reponse = self.session.post(self.reglages.url.rstrip("/") + "/api/chat", json=corps, stream=True,
                                         timeout=(5, delai))
         except requests.Timeout:
-            raise IAIndisponible(f"le modèle n'a pas répondu en {delai:.0f} s (délai maximum)") from None
+            raise IAIndisponible(tr("le modèle n'a pas répondu en {0} s (délai maximum)", f"{delai:.0f}")) from None
         except requests.RequestException as exc:
-            raise IAIndisponible(f"{INDISPONIBLE} : Ollama ne répond pas ({type(exc).__name__})") from None
+            raise IAIndisponible(tr("{0} : Ollama ne répond pas ({1})", INDISPONIBLE, type(exc).__name__)) from None
         with reponse:
             if reponse.status_code != 200:
                 detail = ""
@@ -343,15 +345,16 @@ class Client:
                     detail = reponse.json().get("error", "")
                 except ValueError:
                     pass
-                raise IAIndisponible(f"Ollama a répondu {reponse.status_code}"
-                                     + (f" : {detail}" if detail else f" (modèle « {corps['model']} » installé ?)"))
+                raise IAIndisponible(tr("Ollama a répondu {0}", reponse.status_code)
+                                     + (f" : {detail}" if detail else tr(" (modèle « {0} » installé ?)",
+                                                                         corps['model'])))
             morceaux = []
             try:
                 for ligne in reponse.iter_lines():
                     if self.annule():
                         raise Annule()
                     if time.monotonic() - debut > delai:
-                        raise IAIndisponible(f"le modèle n'a pas fini en {delai:.0f} s (délai maximum)")
+                        raise IAIndisponible(tr("le modèle n'a pas fini en {0} s (délai maximum)", f"{delai:.0f}"))
                     if not ligne:
                         continue
                     try:
@@ -359,12 +362,12 @@ class Client:
                     except ValueError:
                         continue
                     if morceau.get("error"):
-                        raise IAIndisponible(f"erreur d'Ollama : {morceau['error']}")
+                        raise IAIndisponible(tr("erreur d'Ollama : {0}", morceau['error']))
                     morceaux.append((morceau.get("message") or {}).get("content", ""))
                     if morceau.get("done"):
                         break
             except requests.RequestException as exc:
-                raise IAIndisponible(f"la réponse d'Ollama a été coupée ({type(exc).__name__})") from None
+                raise IAIndisponible(tr("la réponse d'Ollama a été coupée ({0})", type(exc).__name__)) from None
         return "".join(morceaux)
 
     # -- cache --
@@ -418,8 +421,8 @@ def tester(reglages_: Reglages) -> dict:
                 "message": ""}
     modeles = client.modeles()
     if modeles is None:
-        resultat["message"] = (f"{INDISPONIBLE} : Ollama ne répond pas sur ce PC (pas installé ou pas lancé). "
-                               "L'appli marche sans lui, avec ses règles simples.")
+        resultat["message"] = (tr("{0} : Ollama ne répond pas sur ce PC (pas installé ou pas lancé). "
+                                  "L'appli marche sans lui, avec ses règles simples.", INDISPONIBLE))
         return resultat
     resultat.update(ollama=True, modeles=modeles, modele_present=_modele_present(reglages_.modele, modeles))
     if not resultat["modele_present"]:

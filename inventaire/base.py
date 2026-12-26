@@ -7,6 +7,7 @@ import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from .langues import tr
 
 VERSION_SCHEMA = 10
 
@@ -415,7 +416,7 @@ class Base:
     def cx(self) -> sqlite3.Connection:
         if self._cx is None:
             from .securite import Verrouille
-            raise Verrouille("base fermée (appli verrouillée)")
+            raise Verrouille(tr("base fermée (appli verrouillée)"))
         return self._cx
 
     @cx.setter
@@ -500,7 +501,7 @@ class Base:
             self.cx.commit()
             version = 1
         if version > VERSION_SCHEMA:
-            raise RuntimeError("Cette base a été créée par une version plus récente de l'appli.")
+            raise RuntimeError(tr("Cette base a été créée par une version plus récente de l'appli."))
         for numero in range(version + 1, VERSION_SCHEMA + 1):
             # Chaque évolution est appliquée en entier ou pas du tout : en cas d'erreur, la base reste
             # dans sa version précédente (et une copie a de toute façon été faite au démarrage).

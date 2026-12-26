@@ -6,11 +6,18 @@ import re
 import unicodedata
 from datetime import date, datetime
 
+from . import langues
+
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
         "septembre", "octobre", "novembre", "décembre"]
 MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
                "sept.", "oct.", "nov.", "déc."]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+if langues.anglais():
+    MOIS = ["January", "February", "March", "April", "May", "June", "July", "August",
+            "September", "October", "November", "December"]
+    MOIS_COURTS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    JOURS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 _MOIS_TEXTE = {
     "janvier": 1, "janv": 1, "jan": 1, "fevrier": 2, "fevr": 2, "fev": 2, "mars": 3, "avril": 4, "avr": 4,
@@ -30,17 +37,28 @@ def sans_accents(texte: str) -> str:
 
 
 def euro(montant: float | None, decimales: bool = True) -> str:
-    """1234.5 -> « 1 234,50 € »."""
+    """1234.5 -> « 1 234,50 € », ou « €1,234.50 » en anglais."""
     if montant is None:
         return "—"
     texte = f"{montant:,.2f}" if decimales else f"{montant:,.0f}"
+    if langues.anglais():
+        return "−€" + texte[1:] if texte.startswith("-") else "€" + texte
     return texte.replace(",", " ").replace(".", ",") + " €"
 
 
 def pourcent(valeur: float | None) -> str:
     if valeur is None:
         return "—"
-    return f"{valeur:+.0f} %".replace("-", "−")
+    unite = "%" if langues.anglais() else "\u00a0%"
+    return f"{valeur:+.0f}{unite}".replace("-", "−")
+
+
+def decimal(valeur: float | None, format_: str = ".2f") -> str:
+    """Nombre tel qu'il s'écrit dans un champ : « 12,50 », ou « 12.50 » en anglais."""
+    if valeur is None:
+        return ""
+    texte = format(valeur, format_)
+    return texte if langues.anglais() else texte.replace(".", ",")
 
 
 def en_date(valeur) -> date | None:
@@ -168,7 +186,17 @@ def lire_montant(texte) -> float | None:
     return -valeur if negatif else valeur
 
 
+def lire_saisie(texte) -> float | None:
+    """Montant tapé dans l'appli : en anglais, « 1,234 » veut dire mille deux cent trente-quatre."""
+    if langues.anglais() and isinstance(texte, str) and re.search(r"\d,\d{3}(?!\d)", texte):
+        texte = re.sub(r",(?=\d{3}(?!\d))", "", texte)
+    return lire_montant(texte)
+
+
 def pluriel(nombre: int, mot: str, mot_pluriel: str | None = None) -> str:
+    anglais = langues.mots(mot)
+    if anglais:
+        return f"{nombre} {anglais[0 if abs(nombre) == 1 else 1]}"
     if abs(nombre) > 1:
         return f"{nombre} {mot_pluriel or mot + 's'}"
     return f"{nombre} {mot}"

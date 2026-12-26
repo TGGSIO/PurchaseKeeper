@@ -20,6 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import chemins, securite
+from .langues import tr
 
 DOSSIERS = ("factures", "photos", "pieces", "attente")
 
@@ -78,11 +79,11 @@ def migrer(dossier: Path, coffre: securite.Coffre, progression=None) -> Rapport:
             chiffre = coffre.chiffreur("base").chiffrer(donnees, b"base-v1")
             (attente / chemins.NOM_BASE).write_bytes(chiffre)
             if securite.dechiffrer_base((attente / chemins.NOM_BASE).read_bytes(), coffre) != donnees:
-                raise MigrationEchouee("la base chiffrée ne se relit pas à l'identique")
+                raise MigrationEchouee(tr("la base chiffrée ne se relit pas à l'identique"))
             cx = sqlite3.connect(":memory:")
             cx.deserialize(donnees)
             if cx.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-                raise MigrationEchouee("la base actuelle est abîmée : rien n'a été chiffré")
+                raise MigrationEchouee(tr("la base actuelle est abîmée : rien n'a été chiffré"))
             cx.close()
             prets.append((attente / chemins.NOM_BASE, base))
         for rang, f in enumerate(fichiers, start=1):
@@ -94,7 +95,7 @@ def migrer(dossier: Path, coffre: securite.Coffre, progression=None) -> Rapport:
             cible.write_bytes(coffre.chiffreur("fichiers").chiffrer(donnees))
             relu = coffre.chiffreur("fichiers").dechiffrer(cible.read_bytes())
             if hashlib.sha256(relu).digest() != hashlib.sha256(donnees).digest():
-                raise MigrationEchouee(f"le fichier « {f.name} » ne se relit pas à l'identique")
+                raise MigrationEchouee(tr("le fichier « {0} » ne se relit pas à l'identique", f.name))
             prets.append((cible, f))
 
         # 4. Bascule.
@@ -108,7 +109,7 @@ def migrer(dossier: Path, coffre: securite.Coffre, progression=None) -> Rapport:
     except Exception as exc:  # noqa: BLE001 - disque plein, fichier verrouillé... : on remet tout comme avant
         _annuler(dossier, copie, remplaces)
         shutil.rmtree(attente, ignore_errors=True)
-        raise MigrationEchouee(f"{type(exc).__name__} pendant le chiffrement") from None
+        raise MigrationEchouee(tr("{0} pendant le chiffrement", type(exc).__name__)) from None
     shutil.rmtree(attente, ignore_errors=True)
     rapport.caches_vides = vider_caches_en_clair(dossier)
     return rapport
@@ -141,10 +142,10 @@ def vider_caches_en_clair(dossier: Path) -> list[str]:
             cx.execute("VACUUM")
         finally:
             cx.close()
-        vides.append("cache de l'IA locale")
+        vides.append(tr("cache de l'IA locale"))
     for cache in (Path(dossier) / "estimation").glob("cache.db"):
         cache.unlink(missing_ok=True)
-        vides.append("cache des estimations")
+        vides.append(tr("cache des estimations"))
     return vides
 
 
@@ -159,14 +160,14 @@ def anciennes_copies(dossier: Path) -> list[tuple[Path, str, int]]:
         return p.stat().st_size if p.is_file() else sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
 
     for p in sorted(dossier.glob("copie_avant_chiffrement_*")):
-        trouves.append((p, "copie faite juste avant le chiffrement (base, factures, photos en clair)", taille(p)))
+        trouves.append((p, tr("copie faite juste avant le chiffrement (base, factures, photos en clair)"), taille(p)))
     for p in sorted(dossier.glob("avant_restauration_*")):
         base = p / chemins.NOM_BASE
         if base.is_file() and not securite.est_chiffre(base):
-            trouves.append((p, "données mises de côté lors d'une restauration (en clair)", taille(p)))
+            trouves.append((p, tr("données mises de côté lors d'une restauration (en clair)"), taille(p)))
     for p in sorted((dossier / "sauvegardes").glob("inventaire_*.db")):
         if not securite.est_chiffre(p):
-            trouves.append((p, "sauvegarde automatique ancienne (en clair)", taille(p)))
+            trouves.append((p, tr("sauvegarde automatique ancienne (en clair)"), taille(p)))
     return trouves
 
 

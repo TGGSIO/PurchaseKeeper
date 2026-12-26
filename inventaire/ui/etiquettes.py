@@ -13,6 +13,7 @@ from ..outils import date_fr, euro
 from . import theme
 from .composants import Rendu, dessiner_jauge
 from .controles import _CLAVIER, Surface, dessiner_icone, ecrire, icone_categorie, peintre, rond, anneau
+from ..langues import donnee, tr
 
 ECART = 14                   # entre deux cartes
 HAUTEUR = 204
@@ -31,24 +32,24 @@ def part_restante(garantie) -> float | None:
 def infos_garantie(achat, jour: date | None = None) -> tuple[str, float | None, str]:
     """(texte, part restante, niveau) à afficher sur une étiquette."""
     if achat["etat"] in ("vendu", "donné"):
-        return achat["etat"], None, "gris"
+        return donnee(achat["etat"]), None, "gris"
     g = achats.garantie(achat, jour)
     if g.fin is None:
-        return "date d'achat inconnue", None, "gris"
+        return tr("date d'achat inconnue"), None, "gris"
     if not g.active:
-        return "garantie terminée", 0.0, "gris"
-    return f"garantie jusqu'au {date_fr(g.fin)}", part_restante(g), g.niveau
+        return tr("garantie terminée"), 0.0, "gris"
+    return tr("garantie jusqu'au {0}", date_fr(g.fin)), part_restante(g), g.niveau
 
 
 def rendu_achat(achat, jour: date | None = None, garantie: bool = True) -> Rendu:
     """Un achat, sur une ligne de liste."""
-    nom = " ".join((achat["nom"] or "").split()) + ("  (occasion)" if achat["occasion"] else "")
+    nom = " ".join((achat["nom"] or "").split()) + (tr("  (occasion)") if achat["occasion"] else "")
     detail = ", ".join(x for x in (achat["magasin"] or "", date_fr(achat["date_achat"]) if achat["date_achat"] else "")
                        if x)
     texte, _, niveau = infos_garantie(achat, jour)
     if garantie:
         detail = f"{detail}. {texte[:1].upper()}{texte[1:]}" if detail else texte[:1].upper() + texte[1:]
-    prix = euro(achat["prix_ttc"]) if achat["prix_ttc"] is not None else "prix inconnu"
+    prix = euro(achat["prix_ttc"]) if achat["prix_ttc"] is not None else tr("prix inconnu")
     return Rendu(icone_categorie(achat["categorie"]), nom, detail, prix,
                  "" if achat["prix_ttc"] is not None else "secondaire",
                  niveau_detail="orange" if garantie and niveau == "orange" else "")
@@ -120,9 +121,9 @@ class Etiquette(QAbstractButton):
 
     def definir(self, achat, jour: date | None = None) -> None:
         self.ident = achat["id"]
-        self.nom = " ".join((achat["nom"] or "").split()) + ("  (occasion)" if achat["occasion"] else "")
-        self.categorie = achat["categorie"] or "Sans catégorie"
-        self.prix = euro(achat["prix_ttc"]) if achat["prix_ttc"] is not None else "prix inconnu"
+        self.nom = " ".join((achat["nom"] or "").split()) + (tr("  (occasion)") if achat["occasion"] else "")
+        self.categorie = donnee(achat["categorie"]) or tr("Sans catégorie")
+        self.prix = euro(achat["prix_ttc"]) if achat["prix_ttc"] is not None else tr("prix inconnu")
         self.origine = ", ".join(x for x in (achat["magasin"] or "",
                                              date_fr(achat["date_achat"]) if achat["date_achat"] else "") if x)
         self.garantie, self.part, self.niveau = infos_garantie(achat, jour)

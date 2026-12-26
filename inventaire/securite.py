@@ -47,6 +47,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from .langues import tr
 
 MAGIC = b"IDE1"
 NOM_FICHIER = "securite.json"
@@ -58,13 +59,13 @@ ALPHABET_SECOURS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"                 # sans 0/O
 
 class MotDePasseIncorrect(Exception):
     def __init__(self, attente: int = 0):
-        super().__init__("mot de passe incorrect")
+        super().__init__(tr("mot de passe incorrect"))
         self.attente = attente
 
 
 class TropDEssais(Exception):
     def __init__(self, attente: int):
-        super().__init__(f"trop d'essais : attendez {attente} s")
+        super().__init__(tr("trop d'essais : attendez {0} s", attente))
         self.attente = attente
 
 
@@ -87,7 +88,7 @@ class Chiffreur:
 
     def dechiffrer(self, donnees: bytes, contexte: bytes = MAGIC) -> bytes:
         if not donnees.startswith(MAGIC) or len(donnees) < len(MAGIC) + 28:
-            raise ValueError("données non chiffrées par l'appli")
+            raise ValueError(tr("données non chiffrées par l'appli"))
         return self._aes.decrypt(donnees[4:16], donnees[16:], contexte)
 
     def chiffrer_texte(self, texte: str) -> str:
@@ -114,7 +115,7 @@ class Coffre:
 
     def sous_cle(self, usage: str) -> bytes:
         if not self._cle:
-            raise Verrouille("appli verrouillée")
+            raise Verrouille(tr("appli verrouillée"))
         return HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
                     info=f"inventaire-{usage}-v1".encode()).derive(bytes(self._cle))
 
@@ -170,7 +171,7 @@ def lire_octets(chemin: Path | str) -> bytes:
     if not donnees.startswith(MAGIC):
         return donnees
     if _coffre is None:
-        raise Verrouille("appli verrouillée : fichier illisible")
+        raise Verrouille(tr("appli verrouillée : fichier illisible"))
     return _coffre.chiffreur("fichiers").dechiffrer(donnees)
 
 
@@ -389,14 +390,14 @@ def solidite(mot_de_passe: str) -> tuple[int, str]:
     """(0 à 4, conseil) : indicateur simple, sans jargon."""
     m = mot_de_passe or ""
     if len(m) < LONGUEUR_MINIMUM:
-        return 0, f"Trop court : au moins {LONGUEUR_MINIMUM} caractères."
+        return 0, tr("Trop court : au moins {0} caractères.", LONGUEUR_MINIMUM)
     familles = sum(bool(re.search(p, m)) for p in (r"[a-z]", r"[A-Z]", r"\d", r"[^A-Za-z0-9]"))
     score = 1 + (len(m) >= 14) + (len(m) >= 20) + (familles >= 3)
     if len(set(m)) <= 3 or m.lower() in ("motdepasse", "azertyuiop", "1234567890", "password12"):
         score = 1
-    conseils = {1: "Faible : allongez-le, ou ajoutez des chiffres et des symboles.",
-                2: "Correct. Une phrase de plusieurs mots est encore mieux.",
-                3: "Bon.", 4: "Très bon."}
+    conseils = {1: tr("Faible : allongez-le, ou ajoutez des chiffres et des symboles."),
+                2: tr("Correct. Une phrase de plusieurs mots est encore mieux."),
+                3: tr("Bon."), 4: tr("Très bon.")}
     return min(4, score), conseils[min(4, score)]
 
 

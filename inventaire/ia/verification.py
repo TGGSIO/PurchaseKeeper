@@ -19,6 +19,7 @@ from datetime import date
 
 from . import controles
 from .client import ReponseIllisible
+from ..langues import tr
 
 VERT, ORANGE, ROUGE = "vert", "orange", "rouge"
 
@@ -51,10 +52,10 @@ class Proposition:
     @property
     def texte_statut(self) -> str:
         if self.statut == VERT:
-            return "retrouvé dans le texte et cohérent" + (" (corrigé une fois)" if self.corrections == 1 else "")
+            return tr("retrouvé dans le texte et cohérent") + (tr(" (corrigé une fois)") if self.corrections == 1 else "")
         if self.statut == ROUGE:
-            return "non retrouvé : " + self.raison if self.raison else "non retrouvé dans le texte"
-        return "À VÉRIFIER : " + (self.raison or "incertain")
+            return tr("non retrouvé : ") + self.raison if self.raison else tr("non retrouvé dans le texte")
+        return tr("À VÉRIFIER : ") + (self.raison or tr("incertain"))
 
 
 @dataclass
@@ -98,7 +99,7 @@ def avec_corrections(client, messages: list[dict], analyser, corrections_max: in
             donnees, brut = client.json(historique, images)     # l'image est remontrée à chaque correction
             resultat, erreurs = analyser(donnees)
         except ReponseIllisible as exc:
-            resultat, erreurs = None, [Erreur("", f"ta réponse n'est pas utilisable ({exc}) ; réponds en JSON")]
+            resultat, erreurs = None, [Erreur("", tr("ta réponse n'est pas utilisable ({0}) ; réponds en JSON", exc))]
         for cle in {e.cle for e in erreurs}:
             compte[cle] += 1
         if resultat is not None and (erreurs_meilleur is None or len(erreurs) <= len(erreurs_meilleur)):
@@ -106,11 +107,11 @@ def avec_corrections(client, messages: list[dict], analyser, corrections_max: in
         if not erreurs:
             break
         if essai < corrections_max:
-            historique = historique + [{"role": "assistant", "content": brut or "(réponse vide)"},
+            historique = historique + [{"role": "assistant", "content": brut or tr("(réponse vide)")},
                                        {"role": "user", "content": demande_correction(erreurs)}]
     if meilleur is None:
         # Aucune réponse exploitable : on rend les dernières erreurs, qui expliquent pourquoi.
-        return None, essais, compte, erreurs or [Erreur("", "le modèle n'a pas donné de réponse utilisable")]
+        return None, essais, compte, erreurs or [Erreur("", tr("le modèle n'a pas donné de réponse utilisable"))]
     return meilleur, essais, compte, erreurs_meilleur
 
 
@@ -129,10 +130,10 @@ def finaliser(resultat: Resultat, essais: int, compte: Counter, erreurs: list[Er
             p.raison = " ; ".join(e.message for e in restantes)
         elif p.suppose:
             p.statut = ORANGE
-            p.raison = p.raison or "supposé (n'est pas écrit tel quel)"
+            p.raison = p.raison or tr("supposé (n'est pas écrit tel quel)")
         elif p.corrections >= 2:
             p.statut = ORANGE
-            p.raison = "corrigé 2 fois par le modèle : vérifiez"
+            p.raison = tr("corrigé 2 fois par le modèle : vérifiez")
         else:
             p.statut = VERT
     resultat.erreurs = [e.message for e in erreurs]
@@ -172,38 +173,43 @@ def controler_champ(cle: str, libelle: str, sorte: str, valeur, phrase: str, sur
     if sorte == "nombre":
         n = controles.lire_nombre(valeur)
         if n is None:
-            return proposition, [Erreur(cle, f"« {libelle} » : « {valeur} » n'est pas un nombre", True)]
+            return proposition, [Erreur(cle, tr("« {0} » : « {1} » n'est pas un nombre", libelle, valeur), True)]
         proposition.valeur = round(n, 2)
         if texte is not None and not controles.nombre_present(n, texte):
-            erreurs.append(Erreur(cle, f"« {libelle} » : {controles.euro(n)} n'apparaît pas dans le texte", True))
+            erreurs.append(Erreur(cle, tr("« {0} » : {1} n'apparaît pas dans le texte", libelle, controles.euro(n)), True))
     elif sorte == "date":
         d = controles.lire_date_ia(valeur)
         proposition.valeur = d.isoformat() if d else None
         for message in controles.controler_date(valeur, texte, aujourd_hui):
-            erreurs.append(Erreur(cle, f"« {libelle} » : {message}", grave="n'apparaît pas" in message or d is None))
+            erreurs.append(Erreur(cle, tr("« {0} » : {1}", libelle, message), grave=tr("n'apparaît pas") in message or d is None))
     elif sorte in ("facture", "commande", "suivi", "serie"):
         proposition.valeur = str(valeur).strip()
         probleme = controles.controler_format(sorte, proposition.valeur)
         if probleme:
             erreurs.append(Erreur(cle, probleme))
         if texte is not None and not controles.identifiant_present(proposition.valeur, texte):
-            erreurs.append(Erreur(cle, f"« {libelle} » : « {proposition.valeur} » n'apparaît pas dans le texte", True))
+            erreurs.append(Erreur(cle, tr("« {0} » : « {1} » n'apparaît pas dans le texte", libelle,
+                                          proposition.valeur), True))
     else:
         proposition.valeur = str(valeur).strip()
         if texte is not None and not controles.texte_present(proposition.valeur, texte):
-            erreurs.append(Erreur(cle, f"« {libelle} » : « {proposition.valeur} » n'apparaît pas dans le texte", True))
+            erreurs.append(Erreur(cle, tr("« {0} » : « {1} » n'apparaît pas dans le texte", libelle,
+                                          proposition.valeur), True))
 
     if texte is not None:
         position = controles.localiser(phrase, texte) if phrase else None
         if phrase and position is None:
-            erreurs.append(Erreur(cle, f"« {libelle} » : la phrase citée (« {phrase[:80]} ») n'apparaît pas dans le texte"))
+            erreurs.append(Erreur(cle, tr("« {0} » : la phrase citée (« {1} ») n'apparaît pas dans le texte",
+                                          libelle, phrase[:80])))
         elif phrase and not controles.phrase_contient(phrase, valeur, _sorte_phrase(sorte)):
-            erreurs.append(Erreur(cle, f"« {libelle} » : la valeur « {valeur} » ne figure pas dans la phrase citée"))
+            erreurs.append(Erreur(cle, tr("« {0} » : la valeur « {1} » ne figure pas dans la phrase citée", libelle,
+                                          valeur)))
         elif not phrase and exiger_phrase:
-            erreurs.append(Erreur(cle, f"« {libelle} » : indique la phrase exacte du texte où tu l'as trouvé"))
+            erreurs.append(Erreur(cle, tr("« {0} » : indique la phrase exacte du texte où tu l'as trouvé", libelle)))
         proposition.position = position or controles.localiser(str(valeur), texte)
     if not sur:
-        erreurs.append(Erreur(cle, f"« {libelle} » : tu as indiqué un doute ; relis le texte et confirme ou mets null"))
+        erreurs.append(Erreur(cle, tr("« {0} » : tu as indiqué un doute ; relis le texte et confirme ou "
+                                      "mets null", libelle)))
     return proposition, erreurs
 
 

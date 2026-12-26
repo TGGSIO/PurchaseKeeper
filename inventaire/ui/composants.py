@@ -13,12 +13,13 @@ from PySide6.QtWidgets import (QAbstractItemView, QCalendarWidget, QCheckBox, QC
                                QVBoxLayout, QWidget,
                                QStyle, QStyleOptionComboBox, QStylePainter)
 
-from ..outils import en_date, euro, lire_montant
+from ..outils import decimal, en_date, euro, lire_saisie
 from . import mouvement, theme
 from .controles import (Bouton, BoutonIcone, Bulle, Carte, Defilement, Entree, Fond, Groupe, Interrupteur, MenuFlou,
                         anneau, dessiner_icone, ecrire, image_icone, peintre, rond)      # noqa: F401
 from .hote import Panneau, hote
 from .hote import message as afficher_message
+from ..langues import anglais, tr
 
 
 # --- Textes et boutons --------------------------------------------------------------------
@@ -138,7 +139,7 @@ def executer(panneau: Panneau) -> bool:
         panneau.deleteLater()
 
 
-def confirmer(parent: QWidget, titre: str, message: str, oui: str = "Confirmer", non: str = "Annuler") -> bool:
+def confirmer(parent: QWidget, titre: str, message: str, oui: str = tr("Confirmer"), non: str = tr("Annuler")) -> bool:
     """Question posée dans une petite feuille au milieu de la fenêtre, sans boîte de dialogue."""
     h = hote()
     if h is None:
@@ -510,9 +511,9 @@ def carte_liste(liste: QWidget, titre: str = "", lien: tuple[str, object] | None
 class ChampMontant(QLineEdit):
     """Montant en euros ; accepte « 12,5 », « 12.50 », « 1 299 € ». Vide = pas de montant."""
 
-    def __init__(self, valeur: float | None = None, indication: str = "0,00"):
+    def __init__(self, valeur: float | None = None, indication: str = ""):
         super().__init__()
-        self.setPlaceholderText(indication)
+        self.setPlaceholderText(indication or decimal(0.0))
         self.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.setMaxLength(14)
         self.setMaximumWidth(140)
@@ -520,10 +521,10 @@ class ChampMontant(QLineEdit):
         self.editingFinished.connect(lambda: self.definir(self.valeur()))
 
     def valeur(self) -> float | None:
-        return lire_montant(self.text())
+        return lire_saisie(self.text())
 
     def definir(self, valeur: float | None) -> None:
-        self.setText("" if valeur is None else f"{valeur:.2f}".replace(".", ","))
+        self.setText(decimal(valeur))
 
 
 class ChampEntier(QLineEdit):
@@ -544,6 +545,10 @@ class ChampEntier(QLineEdit):
 
 class Calendrier(QCalendarWidget):
     """Calendrier avec le jour choisi en pastille ronde."""
+
+    def __init__(self):
+        super().__init__()
+        self.setLocale(QLocale("en_GB" if anglais() else "fr_FR"))      # mois et jours dans la langue de l'appli
 
     def paintCell(self, p, r, jour) -> None:            # noqa: N802
         choisi = jour == self.selectedDate()
@@ -577,7 +582,7 @@ class ChampDate(QWidget):
         self.edition.setFixedWidth(112)
         self.edition.lineEdit().setTextMargins(10, 0, 0, 0)
         self.edition.dateChanged.connect(lambda _: self.changee.emit())
-        self.b_calendrier = BoutonIcone("calendrier", "Choisir dans le calendrier", self.ouvrir_calendrier, 32, 17)
+        self.b_calendrier = BoutonIcone("calendrier", tr("Choisir dans le calendrier"), self.ouvrir_calendrier, 32, 17)
         disposition = rangee(self.edition, self.b_calendrier, espace=4)
         self.setLayout(disposition)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -586,7 +591,6 @@ class ChampDate(QWidget):
     def ouvrir_calendrier(self) -> Bulle:
         """Le calendrier, dans une bulle au-dessus de la fenêtre, avec « Aujourd'hui » et « Effacer »."""
         contenu, calendrier = QWidget(), Calendrier()
-        calendrier.setLocale(QLocale(QLocale.Language.French))
         calendrier.setFirstDayOfWeek(Qt.DayOfWeek.Monday)
         calendrier.setVerticalHeaderFormat(QCalendarWidget.VerticalHeaderFormat.NoVerticalHeader)
         calendrier.setHorizontalHeaderFormat(QCalendarWidget.HorizontalHeaderFormat.ShortDayNames)
@@ -607,8 +611,8 @@ class ChampDate(QWidget):
         calendrier.clicked.connect(lambda d: choisir(d.toPython()))
         calendrier.activated.connect(lambda d: choisir(d.toPython()))
         contenu.setLayout(colonne(calendrier, rangee(
-            bouton("Aujourd'hui", lambda: choisir(date.today()), lien=True), None,
-            bouton("Effacer la date", lambda: choisir(None), lien=True)), espace=4))
+            bouton(tr("Aujourd'hui"), lambda: choisir(date.today()), lien=True), None,
+            bouton(tr("Effacer la date"), lambda: choisir(None), lien=True)), espace=4))
         self._bulle = Bulle(self, contenu, a_droite=True)
         self._bulle.ouvrir()
         calendrier.setFocus()
@@ -639,7 +643,7 @@ class ChampChoix(QComboBox):
 
     def showPopup(self) -> None:                        # noqa: N802
         """La liste s'ouvre dans la fenêtre, comme tous les menus de l'appli."""
-        MenuFlou.montrer(self, [Entree(self.itemText(i) or "Aucun", lambda i=i: self._choisir(i), i == self.currentIndex())
+        MenuFlou.montrer(self, [Entree(self.itemText(i) or tr("Aucun"), lambda i=i: self._choisir(i), i == self.currentIndex())
                                 for i in range(self.count())], a_droite=True, largeur=max(200, self.width()))
 
     def _choisir(self, index: int) -> None:
@@ -712,7 +716,7 @@ class Formulaire(Panneau):
     """Formulaire construit à partir d'une liste de champs, affiché dans un panneau latéral."""
 
     def __init__(self, parent: QWidget, titre: str, champs: list[Champ], valeurs: dict | None = None,
-                 texte_bouton: str = "Enregistrer", introduction: str = "", largeur: int = 460):
+                 texte_bouton: str = tr("Enregistrer"), introduction: str = "", largeur: int = 460):
         super().__init__(parent)
         self.setWindowTitle(titre)
         self.setMinimumWidth(largeur)
@@ -735,7 +739,7 @@ class Formulaire(Panneau):
         contenu.addWidget(grille)
         contenu.addWidget(self.message)
         contenu.addStretch(1)
-        contenu.addLayout(rangee(None, bouton("Annuler", self.reject), self.b_valider))
+        contenu.addLayout(rangee(None, bouton(tr("Annuler"), self.reject), self.b_valider))
         self.setLayout(contenu)
 
     @staticmethod
@@ -789,7 +793,7 @@ class Formulaire(Panneau):
     def _valider(self) -> None:
         valeurs = self.valeurs()
         manquants = [c.libelle for c in self.champs if c.obligatoire and valeurs[c.cle] in (None, "")]
-        erreur = f"À remplir : {', '.join(manquants)}." if manquants else self.controler(valeurs)
+        erreur = tr("À remplir : {0}.", ', '.join(manquants)) if manquants else self.controler(valeurs)
         if erreur:
             self.message.setText(erreur)
             self.message.show()
@@ -827,8 +831,8 @@ class Page(QWidget):
         self.fond.setLayout(self.disposition)
         self.defilement = Defilement(self.fond, "page")
         self.setLayout(colonne(self.defilement, espace=0))
-        self.b_chercher = BoutonIcone("loupe", "Rechercher un achat", self._vers_recherche)
-        self.b_ajouter = BoutonIcone("plus", "Ajouter", self._menu_ajouter)
+        self.b_chercher = BoutonIcone("loupe", tr("Rechercher un achat"), self._vers_recherche)
+        self.b_ajouter = BoutonIcone("plus", tr("Ajouter"), self._menu_ajouter)
         self.l_titre = etiquette(self.titre, "titre")
         self.l_sous_titre = etiquette(self.sous_titre, "discret", retour_ligne=True)
         self.l_sous_titre.setVisible(bool(self.sous_titre))
@@ -851,8 +855,8 @@ class Page(QWidget):
     def _menu_ajouter(self) -> None:
         fenetre = self.window()
         if hasattr(fenetre, "ajouter_achat"):
-            MenuFlou.montrer(self.b_ajouter, [Entree("Ajouter un achat", fenetre.ajouter_achat),
-                                              Entree("Ajouter une facture", fenetre.ajouter_facture)], a_droite=True)
+            MenuFlou.montrer(self.b_ajouter, [Entree(tr("Ajouter un achat"), fenetre.ajouter_achat),
+                                              Entree(tr("Ajouter une facture"), fenetre.ajouter_facture)], a_droite=True)
 
     def sous_titrer(self, texte: str) -> None:
         self.l_sous_titre.setText(texte)
@@ -966,7 +970,7 @@ class GraphiqueBarres(QWidget):
                    Qt.AlignmentFlag.AlignHCenter)
             aide = f"{self.etiquettes[i]} : {euro(valeur)}"
             if self.comparaison:
-                aide += f"\n{self.legende[1] or 'Avant'} : {euro(self.comparaison[i])}"
+                aide += f"\n{self.legende[1] or tr('Avant')} : {euro(self.comparaison[i])}"
             self._zones.append((QRectF(centre - pas / 2, haut, pas, zone_h + bas), aide))
         p.end()
 
@@ -1013,7 +1017,7 @@ class Repartition(QWidget):
     def definir(self, donnees: list[tuple[str, float]]) -> None:
         visibles = donnees[:self.maximum_lignes]
         if len(donnees) > self.maximum_lignes:
-            visibles[-1] = ("Autres", round(sum(v for _, v in donnees[self.maximum_lignes - 1:]), 2))
+            visibles[-1] = (tr("Autres"), round(sum(v for _, v in donnees[self.maximum_lignes - 1:]), 2))
         self.donnees = visibles
         self.setFixedHeight(max(40, 34 * len(visibles)))
         self.update()
@@ -1021,7 +1025,7 @@ class Repartition(QWidget):
     def paintEvent(self, _):
         p = peintre(self)
         if not self.donnees:
-            ecrire(p, QRectF(self.rect()), "Aucune dépense.", theme.police(14), "secondaire")
+            ecrire(p, QRectF(self.rect()), tr("Aucune dépense."), theme.police(14), "secondaire")
             p.end()
             return
         maxi = max(v for _, v in self.donnees) or 1
@@ -1049,11 +1053,11 @@ class BarreBudget(QWidget):
         barre.setTextVisible(False)
         barre.setProperty("niveau", etat["niveau"])
         niveau = {"alerte": "orange", "depasse": "rouge"}.get(etat["niveau"], "")
-        texte = f"{euro(etat['depense'])} sur {euro(etat['budget'])} ({etat['pct']:.0f} %)"
+        texte = tr("{0} sur {1} ({2} %)", euro(etat['depense']), euro(etat['budget']), f"{etat['pct']:.0f}")
         if etat["niveau"] == "depasse":
-            texte += " — dépassé"
+            texte += tr(" — dépassé")
         elif etat["niveau"] == "alerte":
-            texte += " — bientôt atteint"
+            texte += tr(" — bientôt atteint")
         nom = etiquette(etat["nom"])
         nom.setMinimumWidth(170)
         self.setLayout(rangee(nom, barre, etiquette(texte, "petit" if not niveau else "", niveau)))

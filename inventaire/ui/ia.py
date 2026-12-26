@@ -20,6 +20,7 @@ from ..ia.priorite import BassePriorite
 from ..outils import euro
 from . import theme
 from .composants import bouton, colonne, definir_niveau, etiquette, rangee
+from ..langues import tr
 
 COULEURS = {"vert": "ok", "orange": "orange", "rouge": "rouge", "gris": "gris"}
 SYMBOLES = {"vert": "●", "orange": "●", "rouge": "●", "gris": "○"}
@@ -45,14 +46,14 @@ class _Travail(QRunnable):
             with BassePriorite(reglages.priorite_basse):
                 resultat = self.travail(client, lambda fait, total, texte: self.signaux.progression.emit(fait, total, texte))
         except client_ia.Annule:
-            self.signaux.echec.emit("Annulé : rien n'a été modifié.", False)
+            self.signaux.echec.emit(tr("Annulé : rien n'a été modifié."), False)
         except client_ia.IAIndisponible as exc:
             client.journaliser(str(exc))
             self.signaux.echec.emit(str(exc), True)
         except Exception as exc:  # noqa: BLE001 - l'erreur est montrée et notée dans le journal de l'IA
             traceback.print_exc()
             client.journaliser(f"{type(exc).__name__} : {exc}")
-            self.signaux.echec.emit(f"Erreur pendant le travail de l'IA ({type(exc).__name__} : {exc}).", False)
+            self.signaux.echec.emit(tr("Erreur pendant le travail de l'IA ({0} : {1}).", type(exc).__name__, exc), False)
         else:
             self.signaux.termine.emit(resultat)
 
@@ -79,10 +80,10 @@ class ServiceIA(QObject):
     def fonction_active(self, cle: str) -> tuple[bool, str]:
         r = self.reglages()
         if not r.actif:
-            return False, f"{client_ia.INDISPONIBLE} : l'IA locale est désactivée dans les Paramètres."
+            return False, tr("{0} : l'IA locale est désactivée dans les Paramètres.", client_ia.INDISPONIBLE)
         if not r.fonctions.get(cle, True):
-            return False, (f"{client_ia.INDISPONIBLE} : la fonction « {client_ia.FONCTIONS[cle]} » est désactivée "
-                           "dans les Paramètres.")
+            return False, (tr("{0} : la fonction « {1} » est désactivée dans les Paramètres.",
+                              client_ia.INDISPONIBLE, client_ia.FONCTIONS[cle]))
         return True, ""
 
     def lancer(self, fonction: str, travail, quand_fini, si_echec=None, texte: str = "") -> bool:
@@ -95,7 +96,7 @@ class ServiceIA(QObject):
             return False
         if self.en_cours():
             if si_echec:
-                si_echec("Une autre tâche de l'IA est déjà en cours : attendez qu'elle finisse ou annulez-la.", False)
+                si_echec(tr("Une autre tâche de l'IA est déjà en cours : attendez qu'elle finisse ou annulez-la."), False)
             return False
         self.annulation.clear()
         self.reglages_en_cours = self.reglages()
@@ -115,7 +116,7 @@ class ServiceIA(QObject):
         signaux.termine.connect(fini)
         signaux.echec.connect(echec)
         self._travail = travail_
-        self.etat.emit(True, 0, 0, texte or "L'IA locale réfléchit…")
+        self.etat.emit(True, 0, 0, texte or tr("L'IA locale réfléchit…"))
         QThreadPool.globalInstance().start(travail_)
         return True
 
@@ -129,7 +130,7 @@ class ServiceIA(QObject):
     def annuler(self) -> None:
         if self.en_cours():
             self.annulation.set()
-            self.etat.emit(True, 0, 0, "Arrêt en cours…")
+            self.etat.emit(True, 0, 0, tr("Arrêt en cours…"))
 
 
 class BarreIA(QWidget):
@@ -142,7 +143,7 @@ class BarreIA(QWidget):
         self.barre.setTextVisible(False)
         self.barre.setFixedWidth(170)
         self.texte = etiquette("", "petit", retour_ligne=True)
-        self.annuler = bouton("Annuler", ctx.ia.annuler)
+        self.annuler = bouton(tr("Annuler"), ctx.ia.annuler)
         self.setLayout(rangee(self.barre, self.texte, None, self.annuler))
         self.layout().setStretch(1, 1)
         ctx.ia.etat.connect(self._etat)
@@ -172,7 +173,7 @@ class BarreIA(QWidget):
 
 def message_ia(label, message: str, indisponible: bool) -> None:
     label.setText(message)
-    definir_niveau(label, "orange" if indisponible else ("gris" if message.startswith("Annulé") else "rouge"))
+    definir_niveau(label, "orange" if indisponible else ("gris" if message.startswith(tr("Annulé")) else "rouge"))
     label.show()
 
 
@@ -252,8 +253,8 @@ def case(texte: str, coche: bool = True) -> QCheckBox:
 
 def legende() -> QWidget:
     """Rappel des couleurs, sous chaque tableau de propositions."""
-    texte = etiquette("● vert : retrouvé dans le texte et cohérent · ● orange : à vérifier (incertain, supposé ou "
-                      "corrigé 2 fois) · ● rouge : non retrouvé, laissé vide. Rien n'est enregistré sans votre clic.",
+    texte = etiquette(tr("● vert : retrouvé dans le texte et cohérent · ● orange : à vérifier (incertain, supposé ou "
+                      "corrigé 2 fois) · ● rouge : non retrouvé, laissé vide. Rien n'est enregistré sans votre clic."),
                       "petit", retour_ligne=True)
     w = QWidget()
     w.setLayout(colonne(texte))

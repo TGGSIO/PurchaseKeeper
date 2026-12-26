@@ -9,6 +9,7 @@ from pathlib import Path
 from . import chemins, corbeille, regles, securite
 from .base import ETATS_POSSEDES, Base, maintenant
 from .outils import nom_fichier_sur, sans_accents
+from .langues import donnee, tr
 
 # Champs modifiables d'un achat (dans l'ordre du formulaire).
 CHAMPS = [
@@ -93,7 +94,7 @@ def lister(db: Base, recherche: str = "", categorie_id: int | None = None, magas
     for a in lignes:
         texte = sans_accents(" ".join(str(a[c] or "") for c in (
             "nom", "marque", "modele", "numero_serie", "categorie", "magasin", "numero_commande",
-            "lieu_stockage", "notes", "etat")))
+            "lieu_stockage", "notes", "etat")) + f" {donnee(a['categorie'])} {donnee(a['etat'])}")
         if all(mot in texte for mot in mots):
             resultat.append(a)
     return resultat
@@ -117,7 +118,7 @@ def enregistrer(db: Base, donnees: dict, achat_id: int | None = None) -> int:
             propres[champ] = 1 if propres[champ] else 0
     propres["modifie_le"] = maintenant()
     if achat_id is None:
-        propres.setdefault("nom", "Sans nom")
+        propres.setdefault("nom", tr("Sans nom"))
         propres["cree_le"] = propres["modifie_le"]
         return db.inserer("achats", propres)
     db.modifier("achats", achat_id, propres)
@@ -130,7 +131,7 @@ def dupliquer(db: Base, achat_id: int) -> int:
     copie = {c: source[c] for c in CHAMPS if c not in ("numero_serie", "valeur_manuelle", "pret_a", "pret_retour",
                                                        "commande_id", "part_frais", "valeur_manuelle_type",
                                                        "valeur_manuelle_date", "valeur_manuelle_note")}
-    copie["nom"] = f"{source['nom']} (copie)"
+    copie["nom"] = tr("{0} (copie)", source['nom'])
     if copie["etat"] in ("vendu", "donné", "prêté"):
         copie["etat"] = "en service"
     return enregistrer(db, copie)

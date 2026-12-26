@@ -16,6 +16,7 @@ from .composants import bouton, colonne, definir_niveau, etiquette, executer, ra
 from .controles import Carte
 from .ia import BarreIA, TableauCoches, cellule_statut, legende, message_ia, texte_valeur
 from .hote import Panneau
+from ..langues import tr
 
 # Champs de la facture que l'on peut reprendre dans le formulaire.
 REPRENABLES = ("magasin", "date", "numero_facture", "numero_commande", "numero_suivi", "total", "tva")
@@ -29,29 +30,29 @@ class AssistantFacture:
         self.ctx = dialogue.ctx
         self.doutes = ia_factures.champs_incertains(dialogue.extraction)
         self.resultat = None
-        self.b_relire = bouton("Relire avec l'IA", self.relire, aide="L'IA locale relit le texte et propose des valeurs "
-                                                                     "vérifiées ; rien n'est repris sans votre clic")
-        self.b_image = bouton("Lire avec l'IA (image)", self.lire_image,
-                              aide="Pour un ticket froissé ou mal cadré : un modèle qui sait lire les images regarde la facture")
-        self.b_noms = bouton("Nettoyer les noms", self.nettoyer_noms,
-                             aide="« APPLE IPHONE 15 PRO 256GB NAT TIT » devient « iPhone 15 Pro 256 Go, titane naturel »")
+        self.b_relire = bouton(tr("Relire avec l'IA"), self.relire, aide=tr("L'IA locale relit le texte et propose des valeurs "
+                                                                     "vérifiées ; rien n'est repris sans votre clic"))
+        self.b_image = bouton(tr("Lire avec l'IA (image)"), self.lire_image,
+                              aide=tr("Pour un ticket froissé ou mal cadré : un modèle qui sait lire les images regarde la facture"))
+        self.b_noms = bouton(tr("Nettoyer les noms"), self.nettoyer_noms,
+                             aide=tr("« APPLE IPHONE 15 PRO 256GB NAT TIT » devient « iPhone 15 Pro 256 Go, titane naturel »"))
         self.barre = BarreIA(self.ctx)
         self.message = etiquette("", "petit", retour_ligne=True)
         self.message.hide()
-        self.tableau = TableauCoches(["✓", "Champ", "Actuellement", "Proposé par l'IA", "Vérification", ""],
+        self.tableau = TableauCoches(["✓", tr("Champ"), tr("Actuellement"), tr("Proposé par l'IA"), tr("Vérification"), ""],
                                      largeurs={0: 34, 1: 105, 2: 95, 3: 165, 5: 44}, etirer=4)
-        self.tableau.horizontalHeaderItem(0).setToolTip("Coché : la valeur sera reprise dans le formulaire")
+        self.tableau.horizontalHeaderItem(0).setToolTip(tr("Coché : la valeur sera reprise dans le formulaire"))
         self.tableau.setMinimumHeight(180)
-        self.b_appliquer = bouton("Appliquer la sélection", self.appliquer, principal=True,
-                                  aide="Reprend les valeurs cochées dans le formulaire (rien n'est encore enregistré)")
+        self.b_appliquer = bouton(tr("Appliquer la sélection"), self.appliquer, principal=True,
+                                  aide=tr("Reprend les valeurs cochées dans le formulaire (rien n'est encore enregistré)"))
         self.zone_resultat = [self.tableau, self.b_appliquer]
         self.legende = legende()
-        self.groupe = Carte("IA locale (facultatif, sur ce PC)", 14)
+        self.groupe = Carte(tr("IA locale (facultatif, sur ce PC)"), 14)
         disposition = colonne(espace=8)
         if self.doutes:
             disposition.addWidget(etiquette(
-                "Les règles ne sont pas sûres de : " + ", ".join(self.doutes) + ". Vous pouvez demander à l'IA "
-                "locale de relire la facture.", "bandeau", "orange", retour_ligne=True))
+                tr("Les règles ne sont pas sûres de : ") + ", ".join(self.doutes) + tr(". Vous pouvez demander à l'IA "
+                "locale de relire la facture."), "bandeau", "orange", retour_ligne=True))
         disposition.addLayout(rangee(self.b_relire, self.b_image, self.b_noms, None))
         disposition.addWidget(self.barre)
         disposition.addWidget(self.message)
@@ -90,16 +91,16 @@ class AssistantFacture:
     def relire(self) -> None:
         texte = self.d.extraction.texte
         if not texte.strip():
-            self._echec("Aucun texte n'a été lu sur ce document : essayez « Lire avec l'IA (image) ».", False)
+            self._echec(tr("Aucun texte n'a été lu sur ce document : essayez « Lire avec l'IA (image) »."), False)
             return
         doutes = self.doutes
 
         def travail(client, progression):
-            progression(0, 0, "L'IA locale relit le texte de la facture… (de quelques secondes à quelques minutes "
-                              "sans carte graphique)")
+            progression(0, 0, tr("L'IA locale relit le texte de la facture… (de quelques secondes à quelques minutes "
+                              "sans carte graphique)"))
             return ia_factures.relire_texte(client, texte, corrections=client.reglages.corrections, doutes=doutes)
 
-        if self.ctx.ia.lancer("factures", travail, self._afficher, self._echec, "L'IA locale relit la facture…"):
+        if self.ctx.ia.lancer("factures", travail, self._afficher, self._echec, tr("L'IA locale relit la facture…")):
             self.barre.suivre()
             self.message.hide()
 
@@ -110,29 +111,30 @@ class AssistantFacture:
         def travail(client, progression):
             if not client.lit_les_images():
                 raise client_ia.IAIndisponible(
-                    f"{client_ia.INDISPONIBLE} pour les images : le modèle « {client.reglages.modele} » ne sait pas lire "
-                    "une image. Choisissez dans les Paramètres un modèle qui le sait (gemma3:4b, qwen2.5vl:7b...).")
+                    tr("{0} pour les images : le modèle « {1} » ne sait pas lire une image. Choisissez "
+                       "dans les Paramètres un modèle qui le sait (gemma3:4b, qwen2.5vl:7b...).",
+                       client_ia.INDISPONIBLE, client.reglages.modele))
             images = lecture.images_pour_ia(chemin)
             if not images:
-                raise client_ia.IAIndisponible("Impossible de transformer ce fichier en image pour l'IA.")
-            progression(0, 0, "L'IA locale regarde l'image de la facture…")
+                raise client_ia.IAIndisponible(tr("Impossible de transformer ce fichier en image pour l'IA."))
+            progression(0, 0, tr("L'IA locale regarde l'image de la facture…"))
             return ia_factures.lire_image(client, images, ocr, corrections=client.reglages.corrections)
 
-        if self.ctx.ia.lancer("factures", travail, self._afficher, self._echec, "L'IA locale regarde l'image…"):
+        if self.ctx.ia.lancer("factures", travail, self._afficher, self._echec, tr("L'IA locale regarde l'image…")):
             self.barre.suivre()
             self.message.hide()
 
     def nettoyer_noms(self) -> None:
         noms = [l.nom for l in self.d._lignes()]
         if not noms:
-            self._echec("Aucun article dans le tableau pour l'instant.", False)
+            self._echec(tr("Aucun article dans le tableau pour l'instant."), False)
             return
 
         def travail(client, progression):
-            progression(0, 0, f"L'IA locale rend lisibles {pluriel(len(noms), 'nom')}…")
+            progression(0, 0, tr("L'IA locale rend lisibles {0}…", pluriel(len(noms), 'nom')))
             return ia_factures.nettoyer_noms(client, noms, client.reglages.corrections)
 
-        if self.ctx.ia.lancer("factures", travail, self._choisir_noms, self._echec, "Nettoyage des noms…"):
+        if self.ctx.ia.lancer("factures", travail, self._choisir_noms, self._echec, tr("Nettoyage des noms…")):
             self.barre.suivre()
             self.message.hide()
 
@@ -154,27 +156,27 @@ class AssistantFacture:
             reprenable = cle in REPRENABLES and p.utilisable
             different = texte_valeur(p.valeur) != self._actuel(cle)
             lignes.append((("champ", p), reprenable and p.statut == "vert" and different, reprenable, [
-                QTableWidgetItem(""), p.libelle, self._actuel(cle) if cle in REPRENABLES else "(pas dans le formulaire)",
+                QTableWidgetItem(""), p.libelle, self._actuel(cle) if cle in REPRENABLES else tr("(pas dans le formulaire)"),
                 texte_valeur(p.valeur), cellule_statut(p.statut, p.texte_statut), ""]))
         remplacer = any("articles" in d for d in self.doutes)
         for numero, ligne in enumerate(resultat.lignes, start=1):
             nom, qte, montant = ligne["nom"], ligne["quantite"], ligne["montant"]
             texte = f"{nom.valeur} · {qte.valeur} × · {euro(montant.valeur) if montant.valeur is not None else '?'}"
             lignes.append((("ligne", ligne), remplacer and nom.statut == "vert", nom.statut != "rouge", [
-                QTableWidgetItem(""), f"Article {numero}", "", texte, cellule_statut(nom.statut, nom.texte_statut), ""]))
+                QTableWidgetItem(""), tr("Article {0}", numero), "", texte, cellule_statut(nom.statut, nom.texte_statut), ""]))
         self.tableau.remplir(lignes)
         for r, (objet, *_rest) in enumerate(lignes):
             p = objet[1] if objet[0] == "champ" else objet[1]["nom"]
             if p.position:
-                self.tableau.setCellWidget(r, 5, bouton("voir", lambda pos=p.position: self.montrer(pos), lien=True,
-                                                        aide="Voir où c'est dans la facture"))
+                self.tableau.setCellWidget(r, 5, bouton(tr("voir"), lambda pos=p.position: self.montrer(pos), lien=True,
+                                                        aide=tr("Voir où c'est dans la facture")))
         for w in (self.tableau, self.legende, self.b_appliquer):
             w.setVisible(bool(lignes))
         texte = resultat.message
         if resultat.lignes:
-            texte += " Les articles cochés remplacent le tableau des articles."
+            texte += tr(" Les articles cochés remplacent le tableau des articles.")
         if not lignes:
-            texte = "L'IA n'a rien proposé pour cette facture."
+            texte = tr("L'IA n'a rien proposé pour cette facture.")
         self.message.setText(texte)
         definir_niveau(self.message, "ok" if not resultat.erreurs else "orange")
         self.message.show()
@@ -230,8 +232,8 @@ class AssistantFacture:
             repris += len(lignes)
         d._actualiser_ecart()
         d._actualiser_doublons()
-        self.message.setText(f"{pluriel(repris, 'valeur reprise', 'valeurs reprises')} dans le formulaire. "
-                             "Vérifiez, puis « Valider et enregistrer ».")
+        self.message.setText(tr("{0} dans le formulaire. Vérifiez, puis « Valider et enregistrer ».",
+                                pluriel(repris, 'valeur reprise', 'valeurs reprises')))
         definir_niveau(self.message, "ok")
 
     # --- noms d'articles ------------------------------------------------------------------
@@ -253,7 +255,7 @@ class AssistantFacture:
                 item.setText(choix[rangee_nom])
                 modifies += 1
             rangee_nom += 1
-        self.message.setText(f"{pluriel(modifies, 'nom remplacé', 'noms remplacés')} par sa version nettoyée.")
+        self.message.setText(tr("{0} par sa version nettoyée.", pluriel(modifies, 'nom remplacé', 'noms remplacés')))
         definir_niveau(self.message, "ok")
         self.message.show()
 
@@ -263,26 +265,26 @@ class DialogueNoms(Panneau):
 
     def __init__(self, parent, resultats: list[dict]):
         super().__init__(parent)
-        self.setWindowTitle("Noms d'articles nettoyés par l'IA")
+        self.setWindowTitle(tr("Noms d'articles nettoyés par l'IA"))
         self.resize(980, 420)
         self.resultats = resultats
         self.choix: dict[int, str] = {}
-        self.tableau = TableauCoches(["Nettoyé", "Original (sur la facture)", "Version nettoyée", "Détail", "Vérification"],
+        self.tableau = TableauCoches([tr("Nettoyé"), tr("Original (sur la facture)"), tr("Version nettoyée"), tr("Détail"), tr("Vérification")],
                                      largeurs={0: 75, 1: 260, 2: 260, 3: 200}, etirer=4)
         lignes = []
         for n, r in enumerate(resultats):
             detail = " · ".join(x for x in (r["marque"], r["modele"], r["capacite"], r["couleur"]) if x)
             lignes.append((n, bool(r["propose"]) and r["statut"] == "vert", bool(r["propose"]), [
-                QTableWidgetItem(""), r["original"], r["propose"] or "(pas de proposition)", detail,
+                QTableWidgetItem(""), r["original"], r["propose"] or tr("(pas de proposition)"), detail,
                 cellule_statut(r["statut"], r["raison"])]))
         self.tableau.remplir(lignes)
         self.setLayout(colonne(
-            etiquette("Cochez les lignes pour lesquelles vous préférez la version nettoyée. L'original reste "
+            etiquette(tr("Cochez les lignes pour lesquelles vous préférez la version nettoyée. L'original reste "
                       "disponible : décochez pour le garder. Les parties « supposées » (en orange) ne sont pas écrites "
-                      "telles quelles sur la facture.", "discret", retour_ligne=True),
+                      "telles quelles sur la facture."), "discret", retour_ligne=True),
             self.tableau,
-            rangee(bouton("Tout cocher", lambda: self.tableau.tout(True)), bouton("Tout décocher", lambda: self.tableau.tout(False)),
-                   None, bouton("Annuler", self.reject), bouton("Utiliser les noms cochés", self._valider, principal=True)),
+            rangee(bouton(tr("Tout cocher"), lambda: self.tableau.tout(True)), bouton(tr("Tout décocher"), lambda: self.tableau.tout(False)),
+                   None, bouton(tr("Annuler"), self.reject), bouton(tr("Utiliser les noms cochés"), self._valider, principal=True)),
             marge=16, espace=10))
 
     def _valider(self) -> None:

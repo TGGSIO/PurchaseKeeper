@@ -9,14 +9,15 @@ from datetime import date
 
 from . import achats
 from .base import Base, maintenant
+from .langues import tr
 
 STATUTS = {
-    "": "Pas de retour prévu",
-    "a_renvoyer": "À renvoyer",
-    "renvoye": "Renvoyé",
-    "remboursement_attendu": "Remboursement attendu",
-    "rembourse": "Remboursé",
-    "garde": "Je le garde",
+    "": tr("Pas de retour prévu"),
+    "a_renvoyer": tr("À renvoyer"),
+    "renvoye": tr("Renvoyé"),
+    "remboursement_attendu": tr("Remboursement attendu"),
+    "rembourse": tr("Remboursé"),
+    "garde": tr("Je le garde"),
 }
 
 _SELECT = ("SELECT a.*, c.nom AS categorie, c.depreciation AS depreciation, m.nom AS magasin FROM achats a "
@@ -53,7 +54,7 @@ def termines(db: Base) -> list:
 def definir_statut(db: Base, achat_id: int, statut: str, **details) -> None:
     """Change le statut de retour. `details` : date_envoi, transporteur, suivi, montant, date_remboursement."""
     if statut not in STATUTS:
-        raise ValueError(f"Statut de retour inconnu : {statut}")
+        raise ValueError(tr("Statut de retour inconnu : {0}", statut))
     maj = {"retour_statut": statut, "modifie_le": maintenant()}
     for cle in ("date_envoi", "transporteur", "suivi", "montant", "date_remboursement"):
         if cle in details:

@@ -1,4 +1,4 @@
-"""Inventaire & Dépenses — point d'entrée.
+"""PurchaseKeeper — point d'entrée.
 
 Options :
   --autotest <dossier> essai automatique de toute l'appli, avec captures d'écran et rapport
@@ -7,7 +7,9 @@ Options :
 
 import sys
 
-from inventaire.lancement import principal
+from inventaire import langues
 
 if __name__ == "__main__":
+    langues.demarrer()                                 # avant tout le reste : les textes sont prêts au chargement
+    from inventaire.lancement import principal
     sys.exit(principal(sys.argv[1:]))

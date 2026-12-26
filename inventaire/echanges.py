@@ -14,33 +14,34 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import achats, chemins, securite, stats
+from . import achats, chemins, langues, securite, stats
 from .base import ETATS, Base, copier_base
-from .outils import MOIS, date_fr, lire_date, lire_montant, sans_accents
+from .outils import MOIS, date_fr, decimal, lire_date, lire_montant, sans_accents
+from .langues import donnee, origine, tr
 
 # --- Import CSV ---------------------------------------------------------------------------
 
 # champ de l'achat -> en-têtes de colonnes acceptés (comparés sans accents ni ponctuation)
 _COLONNES = {
-    "nom": ("nom", "objet", "article", "designation", "produit", "libelle", "name", "titre", "description"),
+    "nom": ("nom", "objet", "article", "designation", "produit", "libelle", "name", "item", "titre", "description"),
     "categorie": ("categorie", "category", "type"),
     "marque": ("marque", "brand", "fabricant"),
     "modele": ("modele", "model", "reference", "ref"),
     "numero_serie": ("numerodeserie", "numeroserie", "nserie", "ndeserie", "serie", "serial", "serialnumber", "sn"),
-    "date_achat": ("datedachat", "dateachat", "date", "achetele", "purchasedate", "datecommande", "datedecommande"),
+    "date_achat": ("datedachat", "dateachat", "date", "achetele", "purchasedate", "boughton", "datecommande", "datedecommande"),
     "date_reception": ("datedereception", "datereception", "reception", "recule", "datedelivraison",
                        "datelivraison", "livraison"),
-    "prix_ttc": ("prixttc", "prix", "montant", "montantttc", "total", "totalttc", "price", "cout", "prixdachat"),
+    "prix_ttc": ("prixttc", "prix", "montant", "montantttc", "total", "totalttc", "price", "priceinclvat", "cout", "prixdachat"),
     "tva": ("tva", "montanttva", "vat"),
-    "magasin": ("magasin", "vendeur", "boutique", "enseigne", "store", "marchand", "site"),
-    "numero_commande": ("numerodecommande", "numerocommande", "ncommande", "ndecommande", "commande", "order"),
-    "moyen_paiement": ("moyendepaiement", "paiement", "payment", "modedepaiement"),
+    "magasin": ("magasin", "vendeur", "boutique", "enseigne", "store", "shop", "marchand", "site"),
+    "numero_commande": ("numerodecommande", "numerocommande", "ncommande", "ndecommande", "commande", "order", "ordernumber", "orderno"),
+    "moyen_paiement": ("moyendepaiement", "paiement", "payment", "paymentmethod", "modedepaiement"),
     "en_ligne": ("enligne", "achatenligne", "online", "internet", "adistance"),
     "occasion": ("occasion", "neufouoccasion", "neufoccasion", "condition"),
     "garantie_commerciale_mois": ("garantiecommerciale", "garantiecommercialemois", "garantiemois", "garantie",
                                   "extensiondegarantie"),
     "lieu_stockage": ("lieudestockage", "lieustockage", "lieu", "emplacement", "stockage", "piece", "rangement"),
-    "etat": ("etat", "statut", "status"),
+    "etat": ("etat", "statut", "status", "state"),
     "notes": ("notes", "note", "commentaire", "commentaires", "remarque", "remarques"),
     "lien": ("lien", "url", "lienproduit", "manuel"),
 }
@@ -85,7 +86,7 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
     rapport = RapportImport()
     entetes, lignes = lire_csv(chemin)
     if not entetes:
-        rapport.erreurs.append("Le fichier est vide.")
+        rapport.erreurs.append(tr("Le fichier est vide."))
         return rapport
     champs: list[str | None] = []
     for entete in entetes:
@@ -95,33 +96,33 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
         champs.append(champ)
         (rapport.colonnes_reconnues if champ else rapport.colonnes_ignorees).append(entete)
     if "nom" not in champs:
-        rapport.erreurs.append("Aucune colonne « Nom » (ou Objet, Article, Désignation, Produit) n'a été trouvée.")
+        rapport.erreurs.append(tr("Aucune colonne « Nom » (ou Objet, Article, Désignation, Produit) n'a été trouvée."))
         return rapport
 
-    etats = {sans_accents(e): e for e in ETATS}
+    etats = {sans_accents(mot): e for e in ETATS for mot in (e, donnee(e))}
     for numero, ligne in enumerate(lignes, start=2):
         brut = {champ: (ligne[i].strip() if i < len(ligne) else "") for i, champ in enumerate(champs) if champ}
         if not brut.get("nom"):
             rapport.ignores += 1
-            rapport.erreurs.append(f"Ligne {numero} : nom manquant, ligne ignorée.")
+            rapport.erreurs.append(tr("Ligne {0} : nom manquant, ligne ignorée.", numero))
             continue
         achat: dict = {"nom": brut["nom"]}
         for champ in ("marque", "modele", "numero_serie", "numero_commande", "moyen_paiement",
                       "lieu_stockage", "notes", "lien"):
             if brut.get(champ):
-                achat[champ] = brut[champ]
+                achat[champ] = origine(brut[champ]) if champ == "moyen_paiement" else brut[champ]
         for champ in ("date_achat", "date_reception"):
             if brut.get(champ):
                 d = lire_date(brut[champ])
                 if d:
                     achat[champ] = d.isoformat()
                 else:
-                    rapport.erreurs.append(f"Ligne {numero} : date illisible « {brut[champ]} ».")
+                    rapport.erreurs.append(tr("Ligne {0} : date illisible « {1} ».", numero, brut[champ]))
         for champ in ("prix_ttc", "tva"):
             if brut.get(champ):
                 montant = lire_montant(brut[champ])
                 if montant is None:
-                    rapport.erreurs.append(f"Ligne {numero} : montant illisible « {brut[champ]} ».")
+                    rapport.erreurs.append(tr("Ligne {0} : montant illisible « {1} ».", numero, brut[champ]))
                 else:
                     achat[champ] = montant
         if brut.get("garantie_commerciale_mois"):
@@ -136,7 +137,7 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
         if brut.get("etat"):
             achat["etat"] = etats.get(sans_accents(brut["etat"]), "en service")
         if brut.get("categorie"):
-            achat["categorie_id"] = db.id_categorie(brut["categorie"])
+            achat["categorie_id"] = db.id_categorie(origine(brut["categorie"]))
         if brut.get("magasin"):
             achat["magasin_id"] = db.id_magasin(brut["magasin"])
         achats.enregistrer(db, achat)
@@ -146,8 +147,8 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
 
 # --- Export annuel ------------------------------------------------------------------------
 
-ENTETES_EXPORT = ["Date d'achat", "Nom", "Catégorie", "Marque", "Modèle", "Magasin", "Prix TTC", "TVA",
-                  "Remboursé", "Dépense nette", "Moyen de paiement", "N° de commande", "En ligne", "État"]
+ENTETES_EXPORT = [tr("Date d'achat"), tr("Nom"), tr("Catégorie"), tr("Marque"), tr("Modèle"), tr("Magasin"), tr("Prix TTC"), tr("TVA"),
+                  tr("Remboursé"), tr("Dépense nette"), tr("Moyen de paiement"), tr("N° de commande"), tr("En ligne"), tr("État")]
 
 
 def lignes_export(db: Base, annee: int) -> list[list]:
@@ -162,9 +163,10 @@ def lignes_export(db: Base, annee: int) -> list[list]:
         rembourse = (a["retour_montant"] if a["retour_montant"] is not None else prix) \
             if a["retour_statut"] == "rembourse" else 0
         resultat.append([
-            date_fr(a["date_achat"]), a["nom"], a["categorie"] or "", a["marque"] or "", a["modele"] or "",
+            date_fr(a["date_achat"]), a["nom"], donnee(a["categorie"]), a["marque"] or "", a["modele"] or "",
             a["magasin"] or "", a["prix_ttc"], a["tva"], rembourse, round(prix - rembourse, 2),
-            a["moyen_paiement"] or "", a["numero_commande"] or "", "oui" if a["en_ligne"] else "non", a["etat"]])
+            donnee(a["moyen_paiement"]), a["numero_commande"] or "",
+            donnee("oui" if a["en_ligne"] else "non"), donnee(a["etat"])])
     return resultat
 
 
@@ -178,11 +180,11 @@ def exporter_csv(db: Base, annee: int, chemin: Path | str, mot_de_passe: str | N
         if valeur is None:
             return ""
         if isinstance(valeur, float):
-            return f"{valeur:.2f}".replace(".", ",")
+            return decimal(valeur)
         return str(valeur)
 
     tampon = io.StringIO(newline="")
-    sortie = csv.writer(tampon, delimiter=";")
+    sortie = csv.writer(tampon, delimiter="," if langues.anglais() else ";")
     sortie.writerow(ENTETES_EXPORT)
     for ligne in lignes:
         sortie.writerow([texte(v) for v in ligne])
@@ -228,13 +230,13 @@ def exporter_excel(db: Base, annee: int, chemin: Path | str, mot_de_passe: str |
         return f
 
     classeur.remove(classeur.active)
-    feuille(f"Achats {annee}", ENTETES_EXPORT, lignes, (7, 8, 9, 10))
+    feuille(tr("Achats {0}", annee), ENTETES_EXPORT, lignes, (7, 8, 9, 10))
     mois = stats.par_mois(db, annee)
-    feuille("Par mois", ["Mois", "Dépenses"],
-            [[MOIS[i].capitalize(), mois[i]] for i in range(12)] + [["Total", round(sum(mois), 2)]], (2,))
+    feuille(tr("Par mois"), [tr("Mois"), tr("Dépenses")],
+            [[MOIS[i].capitalize(), mois[i]] for i in range(12)] + [[tr("Total"), round(sum(mois), 2)]], (2,))
     debut, fin = stats.bornes_annee(annee)
-    feuille("Par catégorie", ["Catégorie", "Dépenses"], [list(l) for l in stats.par_categorie(db, debut, fin)], (2,))
-    feuille("Par magasin", ["Magasin", "Dépenses"], [list(l) for l in stats.par_magasin(db, debut, fin)], (2,))
+    feuille(tr("Par catégorie"), [tr("Catégorie"), tr("Dépenses")], [[donnee(nom), somme] for nom, somme in stats.par_categorie(db, debut, fin)], (2,))
+    feuille(tr("Par magasin"), [tr("Magasin"), tr("Dépenses")], [[donnee(nom), somme] for nom, somme in stats.par_magasin(db, debut, fin)], (2,))
     if not mot_de_passe:
         classeur.save(str(chemin))
         return len(lignes)
@@ -326,7 +328,7 @@ def _ouvrir_chiffree(source: Path | str, secret: str | None, coffre_=None) -> zi
         entete = json.loads(brut[8:8 + longueur].decode("utf-8"))
         contenu = brut[8 + longueur:]
     except ValueError:
-        raise SauvegardeInvalide("Cette sauvegarde chiffrée est abîmée.") from None
+        raise SauvegardeInvalide(tr("Cette sauvegarde chiffrée est abîmée.")) from None
     if coffre_ is None:
         if not secret:
             raise SecretRequis()
@@ -334,7 +336,7 @@ def _ouvrir_chiffree(source: Path | str, secret: str | None, coffre_=None) -> zi
     try:
         zip_ = coffre_.chiffreur("sauvegarde").dechiffrer(contenu, b"sauvegarde-v1")
     except Exception:  # noqa: BLE001 - étiquette invalide : fichier modifié ou autre clé
-        raise SauvegardeInvalide("Cette sauvegarde chiffrée a été modifiée ou abîmée.") from None
+        raise SauvegardeInvalide(tr("Cette sauvegarde chiffrée a été modifiée ou abîmée.")) from None
     return zipfile.ZipFile(io.BytesIO(zip_))
 
 
@@ -344,9 +346,9 @@ def _base_valide(contenu: bytes) -> None:
         test.deserialize(contenu)
         test.execute("SELECT COUNT(*) FROM achats").fetchone()
         if test.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
-            raise sqlite3.DatabaseError("intégrité")
+            raise sqlite3.DatabaseError(tr("intégrité"))
     except sqlite3.Error:
-        raise SauvegardeInvalide("La base contenue dans l'archive est illisible.") from None
+        raise SauvegardeInvalide(tr("La base contenue dans l'archive est illisible.")) from None
     finally:
         test.close()
 
@@ -363,10 +365,10 @@ def _extraire(source: Path | str, tmp: Path, secret: str | None = None, coffre_=
         with archive:
             noms = archive.namelist()
             if chemins.NOM_BASE not in noms:
-                raise SauvegardeInvalide("Cette archive ne contient pas de base « inventaire.db ».")
+                raise SauvegardeInvalide(tr("Cette archive ne contient pas de base « inventaire.db »."))
             base = archive.read(chemins.NOM_BASE)
             if base.startswith(securite.MAGIC):
-                raise SauvegardeInvalide("La base de cette archive est chiffrée avec une autre clé.")
+                raise SauvegardeInvalide(tr("La base de cette archive est chiffrée avec une autre clé."))
             _base_valide(base)
             actuel = securite.coffre()
             (tmp / chemins.NOM_BASE).write_bytes(
@@ -379,7 +381,7 @@ def _extraire(source: Path | str, tmp: Path, secret: str | None = None, coffre_=
                 if partie.parts[0] in DOSSIERS_SAUVEGARDES:
                     securite.ecrire_octets(tmp / partie, archive.read(nom))
     except zipfile.BadZipFile:
-        raise SauvegardeInvalide("Ce fichier n'est pas une archive ZIP lisible.") from None
+        raise SauvegardeInvalide(tr("Ce fichier n'est pas une archive ZIP lisible.")) from None
 
 
 def verifier_zip(source: Path | str, secret: str | None = None, coffre_=None) -> None:

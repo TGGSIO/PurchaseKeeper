@@ -22,12 +22,13 @@ from . import theme
 from .composants import bouton, colonne, etiquette, rangee
 from .controles import BoutonIcone, Surface
 from .hote import Panneau, message
+from ..langues import tr
 
 EXTENSIONS_IMAGES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 EXTENSIONS_FACTURES = (".pdf", ".jpg", ".jpeg", ".png")
 FILTRES = {
-    EXTENSIONS_IMAGES: "Images (*.jpg *.jpeg *.png *.webp *.bmp)",
-    EXTENSIONS_FACTURES: "Factures (*.pdf *.jpg *.jpeg *.png)",
+    EXTENSIONS_IMAGES: tr("Images (*.jpg *.jpeg *.png *.webp *.bmp)"),
+    EXTENSIONS_FACTURES: tr("Factures (*.pdf *.jpg *.jpeg *.png)"),
 }
 VISIBLES = (".pdf", ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 
@@ -81,11 +82,11 @@ class Visionneuse(QWidget):
         self.zone.setWidget(self.label)
         self.zone.setWidgetResizable(True)
         self.numero = etiquette("", "discret")
-        self.b_precedente = BoutonIcone("gauche", "Page précédente", lambda: self.aller(-1), 30, 15)
-        self.b_suivante = BoutonIcone("droite", "Page suivante", lambda: self.aller(1), 30, 15)
-        self.barre = rangee(BoutonIcone("moins", "Réduire", lambda: self.zoomer(1 / 1.25), 30, 16),
-                            BoutonIcone("plus", "Agrandir", lambda: self.zoomer(1.25), 30, 16),
-                            bouton("Ajuster", lambda: self.zoomer(None), aide="Toute la largeur", court=True),
+        self.b_precedente = BoutonIcone("gauche", tr("Page précédente"), lambda: self.aller(-1), 30, 15)
+        self.b_suivante = BoutonIcone("droite", tr("Page suivante"), lambda: self.aller(1), 30, 15)
+        self.barre = rangee(BoutonIcone("moins", tr("Réduire"), lambda: self.zoomer(1 / 1.25), 30, 16),
+                            BoutonIcone("plus", tr("Agrandir"), lambda: self.zoomer(1.25), 30, 16),
+                            bouton(tr("Ajuster"), lambda: self.zoomer(None), aide=tr("Toute la largeur"), court=True),
                             None, self.b_precedente, self.numero, self.b_suivante, espace=4)
         self.setLayout(colonne(self.barre, self.zone, espace=6))
         if chemin:
@@ -107,12 +108,12 @@ class Visionneuse(QWidget):
                 self.image.loadFromData(donnees, "PNG")
             if self.image.isNull():
                 self.image = pixmap(self.chemin)                 # formats d'image que PyMuPDF ne lit pas
-        self.numero.setText(f"Page {self.page + 1} sur {self.pages}")
+        self.numero.setText(tr("Page {0} sur {1}", self.page + 1, self.pages))
         self._afficher()
 
     def _afficher(self) -> None:
         if self.image.isNull():
-            self.label.setText("Aperçu impossible pour ce type de fichier.\nUtilisez « Ouvrir dans Windows ».")
+            self.label.setText(tr("Aperçu impossible pour ce type de fichier.\nUtilisez « Ouvrir dans Windows »."))
             return
         largeur = max(200, int((self.zone.viewport().width() - 8) * self.zoom))
         ratio = self.devicePixelRatioF()                 # net aussi quand l'interface est agrandie
@@ -149,11 +150,11 @@ class PanneauFichier(Panneau):
         self.setWindowTitle(titre or chemin.name)
         self.setMinimumSize(820, 2000)                    # toute la hauteur disponible
         self.visionneuse = Visionneuse(chemin)
-        boutons = [bouton("Ouvrir dans Windows", lambda: ouvrir_dans_windows(self.chemin)),
-                   bouton("Afficher dans le dossier", lambda: afficher_dans_le_dossier(self.chemin)), None]
+        boutons = [bouton(tr("Ouvrir dans Windows"), lambda: ouvrir_dans_windows(self.chemin)),
+                   bouton(tr("Afficher dans le dossier"), lambda: afficher_dans_le_dossier(self.chemin)), None]
         if retirer:
-            boutons.append(bouton("Retirer", lambda: (retirer(), self.reject()), danger=True))
-        boutons.append(bouton("Fermer", self.reject, principal=True))
+            boutons.append(bouton(tr("Retirer"), lambda: (retirer(), self.reject()), danger=True))
+        boutons.append(bouton(tr("Fermer"), self.reject, principal=True))
         self.setLayout(colonne(self.visionneuse, rangee(*boutons), espace=12))
         self.layout().setContentsMargins(22, 0, 22, 18)
         self.layout().setStretch(0, 1)
@@ -163,7 +164,7 @@ def voir_fichier(relatif_ou_chemin, titre: str = "", retirer=None) -> PanneauFic
     """« Ouvrir » : affiche le fichier dans la visionneuse de l'appli."""
     chemin = chemin_complet(relatif_ou_chemin)
     if chemin is None or not chemin.is_file():
-        message(f"Le fichier est introuvable : {chemin or relatif_ou_chemin}", "rouge")
+        message(tr("Le fichier est introuvable : {0}", chemin or relatif_ou_chemin), "rouge")
         return None
     panneau = PanneauFichier(chemin, titre, retirer)
     panneau.ouvrir()
@@ -177,16 +178,16 @@ class ZoneFichiers(Surface):
 
     fichiers = Signal(list)
 
-    def __init__(self, texte: str, extensions: tuple[str, ...], libelle_bouton: str = "Ajouter…",
-                 titre_choix: str = "Ajouter des fichiers"):
+    def __init__(self, texte: str, extensions: tuple[str, ...], libelle_bouton: str = tr("Ajouter…"),
+                 titre_choix: str = tr("Ajouter des fichiers")):
         super().__init__()
         self._dessus = False
         self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.extensions = extensions
         self.titre_choix = titre_choix
-        self.texte = etiquette(texte + ". Glissez-les ici, ou collez une image (Ctrl+V).", "petit", retour_ligne=True)
-        ligne = rangee(self.texte, bouton("Coller", self.coller, aide="Coller une image ou des fichiers copiés (Ctrl+V)",
+        self.texte = etiquette(texte + tr(". Glissez-les ici, ou collez une image (Ctrl+V)."), "petit", retour_ligne=True)
+        ligne = rangee(self.texte, bouton(tr("Coller"), self.coller, aide=tr("Coller une image ou des fichiers copiés (Ctrl+V)"),
                                           court=True), bouton(libelle_bouton, self.choisir, court=True))
         ligne.setStretch(0, 1)
         ligne.setContentsMargins(16, 10, 12, 10)
@@ -225,7 +226,7 @@ class ZoneFichiers(Surface):
                 image.save(str(cible), "PNG")
                 self._emettre([cible])
                 return
-        message("Rien à coller : copiez d'abord une image ou des fichiers.", "orange")
+        message(tr("Rien à coller : copiez d'abord une image ou des fichiers."), "orange")
 
     def _filtrer(self, chemins_: list[str]) -> list[Path]:
         if "*" in self.extensions:

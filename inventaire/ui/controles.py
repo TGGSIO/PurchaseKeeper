@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QCheckBox, QFrame,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import mouvement, theme
+from ..langues import origine, tr
 
 LARGEUR_PAGE = 700                       # contenu d'une page, au plus
 
@@ -69,17 +70,17 @@ TRACES = {
 }
 
 # Mots cherchés dans le nom d'une catégorie (les catégories sont libres) : le premier trouvé donne l'icône.
-_CATEGORIES = (("cable", ("câble", "cable", "accessoire", "électricité", "chargeur")),
-               ("casque", ("audio", "voiture", "musique", "son", "casque")),
-               ("ordinateur", ("informatique", "ordinateur", "écran", "jeu", "réseau", "stockage", "pc")),
-               ("telephone", ("télépho", "telepho", "mobile", "smartphone", "tablette")),
-               ("outil", ("outil", "brico", "jardin", "atelier")),
-               ("machine", ("ménager", "menager", "cuisine", "maison")),
-               ("photo", ("photo", "vidéo", "caméra", "image")))
+_CATEGORIES = (("cable", ("câble", "cable", "accessoire", "électricité", "chargeur", "accessor")),
+               ("casque", ("audio", "voiture", "musique", "son", "casque", "music", "headphone")),
+               ("ordinateur", ("informatique", "ordinateur", "écran", "jeu", "réseau", "stockage", "pc", "computer", "network", "game")),
+               ("telephone", ("télépho", "telepho", "mobile", "smartphone", "tablette", "phone", "tablet")),
+               ("outil", ("outil", "brico", "jardin", "atelier", "tool", "garden")),
+               ("machine", ("ménager", "menager", "cuisine", "maison", "appliance", "kitchen")),
+               ("photo", ("photo", "vidéo", "caméra", "image", "camera")))
 
 
 def icone_categorie(nom: str | None) -> str:
-    texte = (nom or "").lower()
+    texte = origine(nom or "").lower()
     return next((i for i, mots in _CATEGORIES if any(m in texte for m in mots)), "boite")
 
 
@@ -1227,8 +1228,8 @@ class ChampRecherche(Surface):
         self.champ.setObjectName("nu")
         self.champ.setFont(theme.police(15))
         self.champ.setPlaceholderText(indication)
-        self.champ.setAccessibleName("Rechercher")
-        self.b_vider = BoutonIcone("croix", "Effacer la recherche", self.champ.clear, cote=28, taille=15)
+        self.champ.setAccessibleName(tr("Rechercher"))
+        self.b_vider = BoutonIcone("croix", tr("Effacer la recherche"), self.champ.clear, cote=28, taille=15)
         self.b_vider.hide()
         self.champ.textChanged.connect(lambda t: self.b_vider.setVisible(bool(t)))
         self.champ.installEventFilter(self)

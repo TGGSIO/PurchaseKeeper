@@ -21,6 +21,7 @@ from ..base import Base, maintenant
 from ..outils import date_fr, euro
 from . import enregistrement
 from .decoupage import Document, correspondance, repartir, signature
+from ..langues import tr
 
 # Champs d'un achat qui viennent de la facture : les seuls réécrits quand on ré-analyse un ancien achat.
 CHAMPS_FACTURE = ("nom", "titre_facture", "quantite", "prix_unitaire", "prix_ttc", "part_frais", "tva", "date_achat",
@@ -72,23 +73,23 @@ def doublon(db: Base, doc: Document, sauf: tuple[int, ...] = ()) -> str:
     exclues = f" AND f.id NOT IN ({', '.join(str(int(i)) for i in sauf)})" if sauf else ""
     requete = ("SELECT f.id, f.date_facture, f.numero_facture, f.cree_le, m.nom AS magasin FROM factures f "
                "LEFT JOIN magasins m ON m.id = f.magasin_id WHERE ")
-    nom = "L'avoir" if doc.nature == "avoir" else "La facture"
+    nom = tr("L'avoir") if doc.nature == "avoir" else tr("La facture")
     if doc.nature == "justificatif":
         # Résumé de commande (sans numéro de facture) : anti-doublon par le numéro de commande.
         numero = doc.extraction.numero_commande
         ligne = db.un(requete + "f.numero_commande = ? COLLATE NOCASE" + exclues, (numero,)) if numero else None
-        return f"La commande {numero} est déjà importée (le {date_fr((ligne['cree_le'] or '')[:10])})" if ligne else ""
+        return tr("La commande {0} est déjà importée (le {1})", numero, date_fr((ligne['cree_le'] or '')[:10])) if ligne else ""
     if doc.numero:
         ligne = db.un(requete + "f.numero_facture = ? COLLATE NOCASE AND COALESCE(f.nature, 'facture') = ?" + exclues,
                       (doc.numero, doc.nature))
         if ligne:
-            return f"{nom} {doc.numero} est déjà importée (le {date_fr((ligne['cree_le'] or '')[:10])})"
+            return tr("{0} {1} est déjà importée (le {2})", nom, doc.numero, date_fr((ligne['cree_le'] or '')[:10]))
     ligne = db.un(requete + "f.signature = ?" + exclues, (signature(doc),))
     if ligne and doc.numero and ligne["numero_facture"] and doc.numero.upper() != ligne["numero_facture"].upper():
         ligne = None                                  # deux numéros différents : deux factures différentes
     if ligne:
-        return (f"{nom} {doc.numero or ''} a les mêmes articles et le même total qu'une facture déjà importée "
-                f"le {date_fr((ligne['cree_le'] or '')[:10])}").replace("  ", " ")
+        return (tr("{0} {1} a les mêmes articles et le même total qu'une facture déjà importée le {2}", nom,
+                   doc.numero or '', date_fr((ligne['cree_le'] or '')[:10]))).replace("  ", " ")
     return ""
 
 
@@ -270,14 +271,14 @@ def completer_commande(db: Base, doc: Document, piece: Path) -> str | None:
         maj = {}
         if not (a["moyen_paiement"] or "").strip() and doc.extraction.moyen_paiement:
             maj["moyen_paiement"] = doc.extraction.moyen_paiement
-            faits.add("moyen de paiement")
+            faits.add(tr("moyen de paiement"))
         if doc.date_livraison and a["reception_a_confirmer"]:
             maj.update(date_reception=doc.date_livraison.isoformat(), reception_a_confirmer=0)
-            faits.add("date de livraison")
+            faits.add(tr("date de livraison"))
         if maj:
             db.modifier("achats", a["id"], {**maj, "modifie_le": maintenant()})
-    texte = f"capture ajoutée à la commande {numero}"
-    return texte + (f" ({', '.join(sorted(faits))} complété{'s' if len(faits) > 1 else ''})" if faits else "")
+    texte = tr("capture ajoutée à la commande {0}", numero)
+    return texte + (tr(" ({0} complété{1})", ', '.join(sorted(faits)), 's' if len(faits) > 1 else '') if faits else "")
 
 
 def _choisir_ancien(db: Base, anciens: list[int], nom: str) -> int | None:
@@ -317,8 +318,9 @@ def _appliquer_avoir(db: Base, doc: Document, facture_id: int, commande_id: int 
         if article.quantite >= (achat["quantite"] or 1):
             maj["retour_statut"] = "rembourse"
         else:
-            maj["notes"] = ((achat["notes"] or "") + f"\nRemboursement partiel : {article.quantite} sur "
-                            f"{achat['quantite']} ({euro(article.prix)}, avoir {doc.numero}).").strip()
+            maj["notes"] = ((achat["notes"] or "") + tr("\nRemboursement partiel : {0} sur {1} ({2}, avoir "
+                                                        "{3}).", article.quantite, achat['quantite'],
+                                                        euro(article.prix), doc.numero)).strip()
         db.modifier("achats", cible, {**maj, "modifie_le": maintenant()})    # champs du retour : hors formulaire
         db.executer("INSERT OR IGNORE INTO achat_factures (achat_id, facture_id) VALUES (?, ?)", (cible, facture_id))
 

@@ -24,7 +24,7 @@ from ..factures import commandes, decoupage
 from ..factures.commandes import Commun
 from ..factures.decoupage import Analyse, Article, Document
 from ..factures.lecture import Lecture
-from ..outils import date_fr, lire_date, lire_montant, pluriel
+from ..outils import date_fr, decimal, lire_date, lire_saisie, pluriel
 from .composants import (ChampChoix, ChampDate, ChampMontant, EtiquetteSouple, bouton, colonne, confirmer, definir_douteux,
                          definir_niveau, etiquette, rangee, zone_defilante)
 from . import theme
@@ -32,14 +32,15 @@ from .controles import Groupe, Interrupteur, Onglets
 from .dialogues import choix_categories, choix_magasins
 from .fichiers import Visionneuse
 from .hote import PanneauPage, message
+from ..langues import defaire, donnee, origine, tr
 
-COLONNES = ["Document", "Article", "Qté", "Prix unitaire", "Prix avant remise", "Prix payé", "Date d'achat",
-            "Réception", "Catégorie"]
+COLONNES = [tr("Document"), tr("Article"), tr("Qté"), tr("Prix unitaire"), tr("Prix avant remise"), tr("Prix payé"), tr("Date d'achat"),
+            tr("Réception"), tr("Catégorie")]
 DOC, NOM, QTE, UNITAIRE, TOTAL, PAYE, ACHAT, RECEPTION, CATEGORIE = range(9)
 
 
 def _montant(valeur: float | None) -> str:
-    return "" if valeur is None else f"{valeur:.2f}".replace(".", ",")
+    return decimal(valeur)
 
 
 class PageDecoupage(PanneauPage):
@@ -57,7 +58,7 @@ class PageDecoupage(PanneauPage):
         self.retour_demande = False
         self.b_retour.clicked.disconnect()
         self.b_retour.clicked.connect(self._retour)
-        titre = "Ré-analyser la facture" if reanalyse else "Découper la facture"
+        titre = tr("Ré-analyser la facture") if reanalyse else tr("Découper la facture")
         self.setWindowTitle(f"{titre} : {self.chemin.name}")
         self._lignes: list[tuple[int, Article]] = []       # ligne du tableau -> (document, article)
         self._remplissage = False
@@ -66,17 +67,17 @@ class PageDecoupage(PanneauPage):
         sauf =(reanalyse[0],) if reanalyse else ()
         self.doublons = [commandes.doublon(self.db, d, sauf) for d in self.documents]
         if not reanalyse and empreinte and self.db.valeur("SELECT id FROM factures WHERE empreinte = ?", (empreinte,)):
-            self.doublons = [d or "ce fichier a déjà été importé" for d in self.doublons]
+            self.doublons = [d or tr("ce fichier a déjà été importé") for d in self.doublons]
 
         gauche = QWidget()
         gauche.setLayout(colonne(self._entete(), self._groupe_documents(), self._groupe_articles(),
                                  self._groupe_commun(), None, espace=20))
         gauche.layout().setContentsMargins(20, 6, 14, 20)
         droite = Onglets(espace=10)
-        droite.addTab(Visionneuse(self.chemin), "Fichier")
-        texte = QPlainTextEdit((lu.texte or "(aucun texte lu)").replace("\f", "\n— page suivante —\n"))
+        droite.addTab(Visionneuse(self.chemin), tr("Fichier"))
+        texte = QPlainTextEdit((lu.texte or tr("(aucun texte lu)")).replace("\f", tr("\n— page suivante —\n")))
         texte.setReadOnly(True)
-        droite.addTab(texte, "Texte lu")
+        droite.addTab(texte, tr("Texte lu"))
         # La colonne de gauche s'adapte à la largeur (jamais de débordement à droite) ; seul le tableau des articles
         # défile horizontalement si ses colonnes ne tiennent pas.
         self.zone_gauche = zone_defilante(gauche)
@@ -97,12 +98,12 @@ class PageDecoupage(PanneauPage):
 
         self.message = etiquette("", niveau="rouge")
         self.message.setWordWrap(True)
-        self.b_ia = bouton("Corriger les totaux avec l'IA", self._corriger_avec_ia,
-                           aide="L'IA locale relit les documents dont le total ne tombe pas juste ; sa proposition "
-                                "n'est reprise que si tout est vérifié")
-        self.b_valider = bouton("Valider et enregistrer", self._valider, principal=True)
-        bas = rangee(etiquette("Rien n'est enregistré avant de valider.", "aide"), self.message, self.b_ia,
-                     bouton("Ignorer ce fichier", self.reject), self.b_valider)
+        self.b_ia = bouton(tr("Corriger les totaux avec l'IA"), self._corriger_avec_ia,
+                           aide=tr("L'IA locale relit les documents dont le total ne tombe pas juste ; sa proposition "
+                                "n'est reprise que si tout est vérifié"))
+        self.b_valider = bouton(tr("Valider et enregistrer"), self._valider, principal=True)
+        bas = rangee(etiquette(tr("Rien n'est enregistré avant de valider."), "aide"), self.message, self.b_ia,
+                     bouton(tr("Ignorer ce fichier"), self.reject), self.b_valider)
         bas.setStretch(1, 1)
         bas.setContentsMargins(20, 0, 20, 16)
         self.setLayout(colonne(separateur, bas, espace=12))
@@ -115,18 +116,18 @@ class PageDecoupage(PanneauPage):
 
     def _entete(self) -> QWidget:
         analyse = Analyse(self.documents)
-        texte = f"Ce fichier contient {analyse.resume()}."
+        texte = tr("Ce fichier contient {0}.", analyse.resume())
         if self.reanalyse:
-            texte += (" Les anciens achats de cette facture sont réutilisés (photos, documents et SAV restent "
-                      "attachés) ; tout peut être annulé ensuite.")
+            texte += (tr(" Les anciens achats de cette facture sont réutilisés (photos, documents et SAV restent "
+                      "attachés) ; tout peut être annulé ensuite."))
         if self.raisons:
-            texte += " À vérifier : " + " ; ".join(t for _, t in self.raisons) + "."
+            texte += tr(" À vérifier : ") + " ; ".join(t for _, t in self.raisons) + "."
         # Texte complet, à la ligne : la hauteur suit la largeur réelle (jamais de dernière ligne coupée).
         self.bandeau = EtiquetteSouple(texte, "bandeau", "orange" if self.raisons else "ok")
         return self.bandeau
 
     def _groupe_documents(self) -> Groupe:
-        self.grille_docs = Groupe(f"Documents trouvés ({len(self.documents)})")
+        self.grille_docs = Groupe(tr("Documents trouvés ({0})", len(self.documents)))
         self.cases, self.ports, self.remises, self.totaux, self.verdicts = [], [], [], [], []
         self.livraisons: dict[int, ChampDate] = {}
         self.notes_livraison: dict = {}
@@ -137,7 +138,7 @@ class PageDecoupage(PanneauPage):
             # doublon : il est alors signalé en orange et redemandé à la validation).
             case.setChecked(not self.doublons[i] or doc.nature == "justificatif")
             case.toggled.connect(lambda _: self._actualiser())
-            port, remise, total = ChampMontant(doc.port, "port"), ChampMontant(doc.remise, "remise"), \
+            port, remise, total = ChampMontant(doc.port, tr("port")), ChampMontant(doc.remise, tr("remise")), \
                 ChampMontant(doc.total)
             for champ in (port, remise, total):
                 champ.setMinimumWidth(66)
@@ -150,15 +151,15 @@ class PageDecoupage(PanneauPage):
             self.totaux.append(total)
             self.verdicts.append(verdict)
             # Sur trois lignes : le document, ses montants, le verdict (tient dans un panneau étroit).
-            nom_remise = "Rabais" if doc.nature == "justificatif" else "Remise"
-            detail = colonne(case, rangee(etiquette("Port", "discret"), port, etiquette(nom_remise, "discret"), remise,
-                                          etiquette("Total", "discret"), total, None, espace=5), verdict, espace=6)
+            nom_remise = tr("Rabais") if doc.nature == "justificatif" else tr("Remise")
+            detail = colonne(case, rangee(etiquette(tr("Port"), "discret"), port, etiquette(nom_remise, "discret"), remise,
+                                          etiquette(tr("Total"), "discret"), total, None, espace=5), verdict, espace=6)
             if doc.nature == "justificatif":
                 # Date de livraison : jamais sur un résumé de commande ; à compléter ici (sinon « à confirmer »).
                 livraison = ChampDate(doc.date_livraison)
                 livraison.changee.connect(lambda i=i: self._date_livraison(i))
                 self.livraisons[i] = livraison
-                detail.addLayout(rangee(etiquette("Date de livraison", "discret"), livraison, None))
+                detail.addLayout(rangee(etiquette(tr("Date de livraison"), "discret"), livraison, None))
                 self.notes_livraison[i] = etiquette("", "petit", retour_ligne=True)
                 detail.addWidget(self.notes_livraison[i])
             self.grille_docs.addRow("", detail)
@@ -189,19 +190,19 @@ class PageDecoupage(PanneauPage):
         self.tableau.setMinimumHeight(260)
         self.tableau.itemChanged.connect(self._cellule_modifiee)
         actions = rangee(
-            bouton("Fusionner", self._fusionner, court=True,
-                   aide="Réunir les lignes choisies (Ctrl + clic) : deux lignes pour un même objet, ou une "
-                        "désignation coupée en deux"),
-            bouton("Séparer", self._separer, aide="Une ligne de quantité 3 devient 3 objets", court=True),
-            bouton("Ajouter", self._ajouter, aide="Ajouter une ligne d'article", court=True),
-            bouton("Retirer", self._retirer, danger=True, aide="Retirer les lignes choisies", court=True), None,
+            bouton(tr("Fusionner"), self._fusionner, court=True,
+                   aide=tr("Réunir les lignes choisies (Ctrl + clic) : deux lignes pour un même objet, ou une "
+                        "désignation coupée en deux")),
+            bouton(tr("Séparer"), self._separer, aide=tr("Une ligne de quantité 3 devient 3 objets"), court=True),
+            bouton(tr("Ajouter"), self._ajouter, aide=tr("Ajouter une ligne d'article"), court=True),
+            bouton(tr("Retirer"), self._retirer, danger=True, aide=tr("Retirer les lignes choisies"), court=True), None,
             espace=5)
         actions.setContentsMargins(10, 0, 8, 0)
-        aide = etiquette("Double-clic sur une case pour la modifier ; Ctrl + clic pour choisir plusieurs lignes. Le port "
+        aide = etiquette(tr("Double-clic sur une case pour la modifier ; Ctrl + clic pour choisir plusieurs lignes. Le port "
                          "et la remise sont répartis sur les articles au prorata de leur prix (la commande garde aussi "
-                         "leur montant).", "aide", retour_ligne=True)
+                         "leur montant)."), "aide", retour_ligne=True)
         aide.setContentsMargins(14, 0, 14, 0)
-        groupe = Groupe("Articles détectés")
+        groupe = Groupe(tr("Articles détectés"))
         contenu = QWidget()
         contenu.setLayout(colonne(self.tableau, actions, aide, espace=8))
         contenu.layout().setContentsMargins(2, 0, 2, 12)
@@ -212,26 +213,26 @@ class PageDecoupage(PanneauPage):
         e = next((d.extraction for d in self.documents if d.extraction.magasin), self.documents[0].extraction)
         self.magasin = ChampChoix([(m[1], m[1]) for m in choix_magasins(self.db)], e.magasin, modifiable=True)
         self.magasin.setEditText(e.magasin)
-        self.paiement = ChampChoix([("", "")] + [(m, m) for m in achats.MOYENS_PAIEMENT], e.moyen_paiement,
+        self.paiement = ChampChoix([("", "")] + [(m, donnee(m)) for m in achats.MOYENS_PAIEMENT], e.moyen_paiement,
                                    modifiable=True)
-        self.en_ligne = Interrupteur("Achat en ligne ou à distance")
-        self.en_ligne.setToolTip("Ouvre le droit de retour de 14 jours, compté depuis la réception de chaque article")
+        self.en_ligne = Interrupteur(tr("Achat en ligne ou à distance"))
+        self.en_ligne.setToolTip(tr("Ouvre le droit de retour de 14 jours, compté depuis la réception de chaque article"))
         self.en_ligne.setChecked(e.en_ligne)
-        self.occasion = ChampChoix([(False, "Neuf"), (True, "Occasion")], False)
+        self.occasion = ChampChoix([(False, tr("Neuf")), (True, tr("Occasion"))], False)
         for liste in (self.magasin, self.paiement):        # largeur fixe : un long nom ne fait pas déborder la page
             liste.setSizeAdjustPolicy(ChampChoix.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             liste.setMinimumContentsLength(14)
         suivi = next((d.extraction.numero_suivi for d in self.documents if d.extraction.numero_suivi), "")
         self.suivi = QLineEdit(suivi)
-        self.suivi.setPlaceholderText("aucun numéro de suivi trouvé")
-        self.suivre = Interrupteur("Suivre ce colis")
+        self.suivi.setPlaceholderText(tr("aucun numéro de suivi trouvé"))
+        self.suivre = Interrupteur(tr("Suivre ce colis"))
         self.suivre.setChecked(bool(suivi))
-        groupe = Groupe("Commun à tout le fichier")
-        groupe.addRow("Magasin", self.magasin)
-        groupe.addRow("Moyen de paiement", self.paiement)
-        groupe.addRow("Neuf ou occasion", self.occasion)
+        groupe = Groupe(tr("Commun à tout le fichier"))
+        groupe.addRow(tr("Magasin"), self.magasin)
+        groupe.addRow(tr("Moyen de paiement"), self.paiement)
+        groupe.addRow(tr("Neuf ou occasion"), self.occasion)
         groupe.addRow("", self.en_ligne)
-        groupe.addRow("N° de suivi", self.suivi)
+        groupe.addRow(tr("N° de suivi"), self.suivi)
         groupe.addRow("", self.suivre)
         return groupe
 
@@ -245,17 +246,17 @@ class PageDecoupage(PanneauPage):
         for r, (i, a) in enumerate(self._lignes):
             doc = self.documents[i]
             self.tableau.insertRow(r)
-            libelle = {"avoir": "Avoir ", "justificatif": "Justificatif "}.get(doc.nature, "Facture ") + (
+            libelle = {"avoir": tr("Avoir "), "justificatif": tr("Justificatif ")}.get(doc.nature, tr("Facture ")) + (
                 doc.numero or doc.extraction.numero_commande or f"n° {i + 1}")
             cellule_doc = QTableWidgetItem(libelle)
             cellule_doc.setFlags(cellule_doc.flags() & ~Qt.ItemFlag.ItemIsEditable)
-            cellule_doc.setToolTip(doc.libelle() + (" (remboursement d'un article)" if doc.nature == "avoir" else ""))
+            cellule_doc.setToolTip(doc.libelle() + (tr(" (remboursement d'un article)") if doc.nature == "avoir" else ""))
             self.tableau.setItem(r, DOC, cellule_doc)
             cellule_nom = QTableWidgetItem(a.nom)
             cellule_nom.setToolTip(a.nom)                      # nom complet au survol s'il est coupé
             if a.illisible and not a.nom.strip():              # illisible : vide en orange plutôt qu'un nom faux
                 cellule_nom.setBackground(QColor(240, 164, 60, 70))
-                cellule_nom.setToolTip("Nom illisible sur la capture : double-cliquez pour le saisir")
+                cellule_nom.setToolTip(tr("Nom illisible sur la capture : double-cliquez pour le saisir"))
             self.tableau.setItem(r, NOM, cellule_nom)
             for c, valeur in ((QTE, str(a.quantite)), (UNITAIRE, _montant(a.prix_unitaire)), (TOTAL, _montant(a.prix)),
                               (PAYE, _montant(self._payes[r])), (ACHAT, date_fr(a.date_achat)),
@@ -265,8 +266,8 @@ class PageDecoupage(PanneauPage):
                                       if c in (QTE, UNITAIRE, TOTAL, PAYE) else Qt.AlignmentFlag.AlignCenter)
                 if c == PAYE:                                  # calculé : port et remise répartis
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                    item.setToolTip("Prix réellement payé pour cet article : remise (ou rabais) et port répartis "
-                                    "au prorata des prix. C'est ce prix qui sera enregistré.")
+                    item.setToolTip(tr("Prix réellement payé pour cet article : remise (ou rabais) et port répartis "
+                                    "au prorata des prix. C'est ce prix qui sera enregistré."))
                 self.tableau.setItem(r, c, item)
             if a.categorie_id is None and doc.nature != "avoir":
                 a.categorie_id = self.db.id_categorie(suggestions.categorie_probable(a.nom), creer=False)
@@ -274,8 +275,8 @@ class PageDecoupage(PanneauPage):
             choix = ChampChoix(self.categories, a.categorie_id)
             choix.setMinimumWidth(0)
             choix.setSizeAdjustPolicy(ChampChoix.SizeAdjustPolicy.AdjustToContents)
-            suggeree = {"IA": "suggérée par l'IA locale", "règles": "suggérée d'après le nom"}.get(a.categorie_suggeree)
-            choix.setToolTip(f"{choix.currentText()} ({suggeree}, à valider)" if suggeree else choix.currentText())
+            suggeree = {"IA": tr("suggérée par l'IA locale"), "règles": tr("suggérée d'après le nom")}.get(a.categorie_suggeree)
+            choix.setToolTip(tr("{0} ({1}, à valider)", choix.currentText(), suggeree) if suggeree else choix.currentText())
             if suggeree:
                 definir_douteux(choix, True)                    # orange : à valider
             choix.currentIndexChanged.connect(lambda _, art=a, ch=choix: (
@@ -319,20 +320,20 @@ class PageDecoupage(PanneauPage):
             item.setToolTip(texte)
             self._remplissage = False
         elif c == QTE:
-            quantite = max(1, int(lire_montant(texte) or 1))
+            quantite = max(1, int(lire_saisie(texte) or 1))
             unitaire = a.prix_unitaire
             a.quantite = quantite
             if unitaire is not None:
                 a.prix = round(unitaire * quantite, 2)            # même prix unitaire, nouveau total
         elif c == UNITAIRE:
-            unitaire = lire_montant(texte)
+            unitaire = lire_saisie(texte)
             a.prix = None if unitaire is None else round(unitaire * a.quantite, 2)
         elif c == TOTAL:
-            a.prix = lire_montant(texte)
+            a.prix = lire_saisie(texte)
         elif c in (ACHAT, RECEPTION):
             jour = lire_date(texte) if texte else None
             if texte and jour is None:
-                self.message.setText(f"Date illisible : « {texte} » (format JJ/MM/AAAA).")
+                self.message.setText(tr("Date illisible : « {0} » (format JJ/MM/AAAA).", texte))
                 return
             valeur = jour.isoformat() if jour else None
             if c == ACHAT:
@@ -372,12 +373,12 @@ class PageDecoupage(PanneauPage):
     def _fusionner(self) -> None:
         lignes = self._choisies()
         if len(lignes) < 2:
-            self.message.setText("Choisissez au moins deux lignes (Ctrl + clic) pour les fusionner.")
+            self.message.setText(tr("Choisissez au moins deux lignes (Ctrl + clic) pour les fusionner."))
             return
         docs = {self._lignes[r][0] for r in lignes}
         if len(docs) > 1:
-            self.message.setText("Ces lignes viennent de documents différents : on ne peut fusionner que des lignes "
-                                 "d'un même document.")
+            self.message.setText(tr("Ces lignes viennent de documents différents : on ne peut fusionner que des lignes "
+                                 "d'un même document."))
             return
         i = docs.pop()
         articles = [self._lignes[r][1] for r in lignes]
@@ -394,7 +395,7 @@ class PageDecoupage(PanneauPage):
     def _separer(self) -> None:
         lignes = self._choisies()
         if len(lignes) != 1 or self._lignes[lignes[0]][1].quantite <= 1:
-            self.message.setText("Choisissez une ligne dont la quantité est supérieure à 1.")
+            self.message.setText(tr("Choisissez une ligne dont la quantité est supérieure à 1."))
             return
         i, a = self._lignes[lignes[0]]
         doc = self.documents[i]
@@ -418,7 +419,7 @@ class PageDecoupage(PanneauPage):
     def _retirer(self) -> None:
         lignes = self._choisies()
         if not lignes:
-            self.message.setText("Choisissez la ou les lignes à retirer.")
+            self.message.setText(tr("Choisissez la ou les lignes à retirer."))
             return
         for r in lignes:
             i, a = self._lignes[r]
@@ -443,45 +444,46 @@ class PageDecoupage(PanneauPage):
     def _actualiser(self) -> None:
         for i, (doc, verdict) in enumerate(zip(self.documents, self.verdicts)):
             if not self.cases[i].isChecked():
-                texte, niveau = (f"Ignoré : {self.doublons[i]}." if self.doublons[i] else
-                                 "Ignoré (non coché) : rien ne sera créé pour ce document."), "gris"
+                texte, niveau = (tr("Ignoré : {0}.", self.doublons[i]) if self.doublons[i] else
+                                 tr("Ignoré (non coché) : rien ne sera créé pour ce document.")), "gris"
             else:
-                texte = doc.explication_total() + (" (corrigé par l'IA)" if doc.origine == "IA" else "")
+                texte = doc.explication_total() + (tr(" (corrigé par l'IA)") if doc.origine == "IA" else "")
                 niveau = "ok" if doc.coherent else "orange"
                 if doc.corrections:
-                    texte += f". {doc.note_corrections()} : vérifiez sur la capture, à droite."
+                    texte += tr(". {0} : vérifiez sur la capture, à droite.", doc.note_corrections())
                     niveau = "orange"
                 elif not doc.coherent and doc.nature == "justificatif":
                     from ..factures.resume_commande import note_possibles
                     if doc.possibles:
                         texte += f". {note_possibles(doc.possibles)}"
-                    texte += (". Le compte ne tombe pas juste au centime : corrigez si besoin le port, le rabais, le "
+                    texte += (tr(". Le compte ne tombe pas juste au centime : corrigez si besoin le port, le rabais, le "
                               "total ou le prix de l'article (double-clic dans le tableau), puis validez. Vous pouvez "
-                              "aussi valider tel quel.")
+                              "aussi valider tel quel."))
                 elif not doc.coherent:
                     niveau = "orange" if doc.ecart is not None and abs(doc.ecart) < 0.10 else "rouge"
                 illisibles = sum(1 for a in doc.articles if a.illisible and not a.nom.strip())
                 if illisibles:
-                    texte += (f" {pluriel(illisibles, 'nom d’article illisible', 'noms d’articles illisibles')} sur "
-                              "la capture : saisissez-le dans la case en orange.")
+                    texte += (tr(" {0} sur la capture : saisissez-le dans la case en orange.",
+                                 pluriel(illisibles, 'nom d’article illisible', 'noms d’articles illisibles')))
                     niveau = "orange"
                 suggerees = [a for a in doc.articles if a.categorie_suggeree == "IA"]
                 if suggerees:
-                    texte += " Catégorie suggérée par l'IA locale (cadre orange) : à valider."
+                    texte += tr(" Catégorie suggérée par l'IA locale (cadre orange) : à valider.")
                 if self._relecture and not doc.coherent:
                     texte += f" {self._relecture}"
                 if self.doublons[i]:
-                    texte = f"Doublon : {self.doublons[i]}. Décochez-le pour ne rien créer en double. {texte}"
+                    texte = tr("Doublon : {0}. Décochez-le pour ne rien créer en double. {1}", self.doublons[i],
+                               texte)
                     niveau = "orange"
             verdict.setText(texte)
             definir_niveau(verdict, niveau)
         for i, note in self.notes_livraison.items():
             if self.documents[i].date_livraison is None:
-                note.setText("Date de livraison inconnue : en attendant, le délai de retour de 14 jours et la garantie "
-                             "partent de la date de commande (« à confirmer »). Complétez-la dès réception.")
+                note.setText(tr("Date de livraison inconnue : en attendant, le délai de retour de 14 jours et la garantie "
+                             "partent de la date de commande (« à confirmer »). Complétez-la dès réception."))
                 definir_niveau(note, "orange")
             else:
-                note.setText("Les délais de retour et de garantie partent de cette date de livraison.")
+                note.setText(tr("Les délais de retour et de garantie partent de cette date de livraison."))
                 definir_niveau(note, "ok")
         a_corriger = [d for d, c in zip(self.documents, self.cases) if c.isChecked() and not d.coherent]
         self.b_ia.setVisible(False)          # simplification 2026-12 : bouton IA retiré de l'écran
@@ -515,7 +517,7 @@ class PageDecoupage(PanneauPage):
         from ..factures import lecture
         fichiers = [self.chemin] + self.pieces_jointes
         montants = bool(self._a_relire())
-        self._relecture = "Relecture agrandie des montants en cours…" if montants else ""
+        self._relecture = tr("Relecture agrandie des montants en cours…") if montants else ""
         self._actualiser()
         self.ctx.en_fond(lambda: [lecture.relire_capture(f, montants=montants) for f in fichiers],
                          self._apres_relecture, lambda _erreur: self._apres_relecture([]))
@@ -564,10 +566,10 @@ class PageDecoupage(PanneauPage):
                 self._remplir()
                 self._suggerer_categories()
 
-        self._relecture = "L'IA locale relit la capture…"
+        self._relecture = tr("L'IA locale relit la capture…")
         self._remplir()
         if not ia.lancer("factures", travail, fini, lambda _texte, _indisponible: fini(None),
-                         "L'IA locale relit les montants de la capture…"):
+                         tr("L'IA locale relit les montants de la capture…")):
             fini(None)
 
     def _suggerer_categories(self) -> None:
@@ -585,7 +587,7 @@ class PageDecoupage(PanneauPage):
         def travail(client, progression):
             resultats = []
             for n, nom in enumerate(noms):
-                progression(n, len(noms), f"L'IA locale propose une catégorie pour « {nom[:40]} »…")
+                progression(n, len(noms), tr("L'IA locale propose une catégorie pour « {0} »…", nom[:40]))
                 proposees = enrichissement.proposer(client, 0, nom, categories, client.reglages.corrections)
                 resultats.append(next((s for s in proposees if s.champ == "categorie_id"), None))
             return resultats
@@ -599,7 +601,7 @@ class PageDecoupage(PanneauPage):
             self._remplir()
 
         ia.lancer("fiches", travail, fini, lambda _texte, _indisponible: None,
-                  "L'IA locale suggère les catégories…")
+                  tr("L'IA locale suggère les catégories…"))
 
     # --- IA -------------------------------------------------------------------------------
 
@@ -611,7 +613,7 @@ class PageDecoupage(PanneauPage):
         def travail(client, progression):
             resultats = []
             for n, doc in enumerate(documents):
-                progression(n, len(documents), f"L'IA relit {doc.libelle()}…")
+                progression(n, len(documents), tr("L'IA relit {0}…", doc.libelle()))
                 resultats.append(ia_decoupage.corriger(client, doc, client.reglages.corrections))
             return resultats
 
@@ -626,12 +628,12 @@ class PageDecoupage(PanneauPage):
                     self.remises[i].definir(corrige.remise)
                     notes.append(f"{corrige.libelle()} : {explication}")
                 else:
-                    notes.append(f"{self.documents[i].libelle()} : À VÉRIFIER — {explication}")
+                    notes.append(tr("{0} : À VÉRIFIER — {1}", self.documents[i].libelle(), explication))
             self._remplir()
             message(" ; ".join(notes), "ok" if all(c is not None for c, _ in resultats) else "orange", duree=12000)
 
         self.ctx.ia.lancer("factures", travail, fini, lambda texte, _: message(texte, "orange"),
-                           "L'IA locale relit les totaux…")
+                           tr("L'IA locale relit les totaux…"))
 
     # --- validation -----------------------------------------------------------------------
 
@@ -644,31 +646,31 @@ class PageDecoupage(PanneauPage):
         self._lire_montants_docs()
         documents = self._documents_choisis()
         if not documents:
-            self.message.setText("Aucun document coché : rien à enregistrer (« Ignorer ce fichier » pour quitter).")
+            self.message.setText(tr("Aucun document coché : rien à enregistrer (« Ignorer ce fichier » pour quitter)."))
             return
         if any(a.illisible and not a.nom.strip() for d in documents for a in d.articles):
-            self.message.setText("Un nom d'article est illisible sur la capture : saisissez-le dans la case en orange "
-                                 "(double-clic), ou retirez la ligne.")
+            self.message.setText(tr("Un nom d'article est illisible sur la capture : saisissez-le dans la case en orange "
+                                 "(double-clic), ou retirez la ligne."))
             return
         for doc in documents:
             doc.articles = [a for a in doc.articles if a.nom.strip()]
             doc.corrections = {}                 # vous avez vu les montants corrigés et validé : ils sont confirmés
         if not any(d.articles for d in documents if d.nature != "avoir"):     # factures et justificatifs d'achat
-            self.message.setText("Aucun article à enregistrer.")
+            self.message.setText(tr("Aucun article à enregistrer."))
             return
         incoherents = [d for d in documents if not d.coherent]
         if incoherents and not confirmer(
-                self, "Total qui ne tombe pas juste",
-                "Pour " + ", ".join(d.libelle() for d in incoherents) + ", les articles + port − remise ne font pas "
-                "le total de la facture. Les montants enregistrés seront ceux du tableau. Enregistrer quand même ?",
-                "Enregistrer quand même"):
+                self, tr("Total qui ne tombe pas juste"),
+                tr("Pour ") + ", ".join(d.libelle() for d in incoherents) + tr(", les articles + port − remise ne font pas "
+                "le total de la facture. Les montants enregistrés seront ceux du tableau. Enregistrer quand même ?"),
+                tr("Enregistrer quand même")):
             return
         doublons = [self.doublons[i] for i, d in enumerate(self.documents)
                     if self.doublons[i] and any(d is x for x in documents)]
-        if doublons and not confirmer(self, "Doublon", "Déjà importé : " + " ; ".join(doublons)
-                                      + ". L'enregistrer quand même ?", "Enregistrer quand même"):
+        if doublons and not confirmer(self, tr("Doublon"), tr("Déjà importé : ") + " ; ".join(doublons)
+                                      + tr(". L'enregistrer quand même ?"), tr("Enregistrer quand même")):
             return
-        commun = Commun(magasin=self.magasin.currentText().strip(), moyen_paiement=self.paiement.currentText().strip(),
+        commun = Commun(magasin=self.magasin.currentText().strip(), moyen_paiement=origine(self.paiement.currentText().strip()),
                         en_ligne=self.en_ligne.isChecked(), occasion=bool(self.occasion.valeur()),
                         numero_suivi=self.suivi.text().strip(), suivre_colis=self.suivre.isChecked())
         e = next((d.extraction for d in self.documents if d.extraction.magasin == commun.magasin), None)
@@ -679,8 +681,8 @@ class PageDecoupage(PanneauPage):
             ident = commandes.reanalyser(self.db, facture_id, achat_id, documents, commun)
             self.resultat = {"reanalyse": ident}
             self.ctx.modifie.emit()
-            message(f"Facture ré-analysée : {Analyse(documents).resume()}.", "ok",
-                    [("Annuler", lambda: self._annuler_reanalyse(ident))], duree=12000)
+            message(tr("Facture ré-analysée : {0}.", Analyse(documents).resume()), "ok",
+                    [(defaire(), lambda: self._annuler_reanalyse(ident))], duree=12000)
         else:
             r = commandes.enregistrer_documents(self.db, self.chemin, documents, commun, self.chemin.name,
                                                 pieces_jointes=self.pieces_jointes)
@@ -692,15 +694,15 @@ class PageDecoupage(PanneauPage):
                 self.ctx.colis_ajoute.emit()
             texte = f"{pluriel(len(r.achat_ids), 'achat créé', 'achats créés')} ({Analyse(documents).resume()})"
             if r.avoirs_non_rattaches:
-                texte += f" ; avoir non rattaché : {', '.join(r.avoirs_non_rattaches)}"
+                texte += tr(" ; avoir non rattaché : {0}", ', '.join(r.avoirs_non_rattaches))
             message(texte + ".", "ok")
         self.accept()
 
     def _annuler_reanalyse(self, ident: int) -> None:
         fait = commandes.annuler_reanalyse(self.db, ident)
         self.ctx.modifie.emit()
-        message("Ré-analyse annulée : la facture et ses achats sont comme avant." if fait else
-                "Cette ré-analyse a déjà été annulée.", "ok" if fait else "orange")
+        message(tr("Ré-analyse annulée : la facture et ses achats sont comme avant.") if fait else
+                tr("Cette ré-analyse a déjà été annulée."), "ok" if fait else "orange")
 
 
 def ouvrir_reanalyse(ctx, achat_id: int) -> bool:
@@ -709,11 +711,11 @@ def ouvrir_reanalyse(ctx, achat_id: int) -> bool:
     from .. import chemins
     facture = next((f for f in achats.factures_liees(ctx.db, achat_id) if f["fichier"]), None)
     if facture is None:
-        message("Cet achat n'a pas de fichier de facture à ré-analyser.", "orange")
+        message(tr("Cet achat n'a pas de fichier de facture à ré-analyser."), "orange")
         return False
     chemin = chemins.absolu(facture["fichier"])
     if chemin is None or not chemin.is_file():
-        message("Le fichier de cette facture est introuvable.", "orange")
+        message(tr("Le fichier de cette facture est introuvable."), "orange")
         return False
     texte = facture["texte"] or ""
     if decoupage.SEPARATEUR not in texte or not texte.strip():
@@ -722,9 +724,9 @@ def ouvrir_reanalyse(ctx, achat_id: int) -> bool:
         lu = Lecture(texte, "texte", texte.count(decoupage.SEPARATEUR) + 1)
     analyse = decoupage.decouper(lu.texte)
     if not analyse.documents or not analyse.nombre_articles:
-        message("Aucun article n'a pu être lu sur cette facture.", "orange")
+        message(tr("Aucun article n'a pu être lu sur cette facture."), "orange")
         return False
     from .composants import executer
     page = PageDecoupage(None, ctx, chemin, lu, analyse, "", reanalyse=(facture["id"], achat_id))
-    page.setWindowTitle(f"Ré-analyser la facture : {facture['nom_original'] or chemin.name}")
+    page.setWindowTitle(tr("Ré-analyser la facture : {0}", facture['nom_original'] or chemin.name))
     return executer(page)

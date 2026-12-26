@@ -24,6 +24,7 @@ from ..outils import pluriel
 from .controles import Surface
 from .composants import Tableau, bouton, colonne, etiquette, executer, rangee
 from .hote import Panneau, hote, message
+from ..langues import defaire, donnee, tr
 
 
 class BarreTraitement(Surface):
@@ -69,7 +70,7 @@ class TraitementFactures(QObject):
         """Ajoute des fichiers à traiter. Renvoie le nombre de fichiers acceptés (PDF, JPG, PNG)."""
         acceptes = [Path(f) for f in fichiers if Path(f).suffix.lower() in lecture.EXTENSIONS and Path(f).is_file()]
         if not acceptes:
-            message("Seuls les PDF, JPG et PNG sont acceptés comme factures.", "orange")
+            message(tr("Seuls les PDF, JPG et PNG sont acceptés comme factures."), "orange")
             return 0
         self._a_traiter.extend(acceptes)
         self._total += len(acceptes)
@@ -103,13 +104,15 @@ class TraitementFactures(QObject):
             return
         chemin = self._a_traiter[0]
         rang = self._total - len(self._a_traiter) + 1
-        self._avancer(f"Lecture de « {chemin.name} » ({rang} sur {self._total})… quelques secondes par page d'image")
+        self._avancer(tr("Lecture de « {0} » ({1} sur {2})… quelques secondes par page d'image", chemin.name, rang,
+                         self._total))
         from .pages.factures import analyser
         self.ctx.en_fond(lambda c=chemin: analyser(c), self._lu, self._echec_lecture)
 
     def _echec_lecture(self, erreur: str) -> None:
         chemin = self._a_traiter.pop(0)
-        self._resultats.append({"fichier": chemin.name, "statut": "erreur", "resume": f"lecture impossible : {erreur}"})
+        self._resultats.append({"fichier": chemin.name, "statut": "erreur", "resume": tr("lecture impossible : {0}",
+                                                                                         erreur)})
         self._suivant()
 
     def _lu(self, analyse: tuple) -> None:
@@ -149,14 +152,14 @@ class TraitementFactures(QObject):
         # montants agrandie.
         essai = resume_commande.vers_document(regles)
         montants = not essai.coherent or bool(automatique.chiffres_absents(essai))
-        self._avancer(f"Relecture de « {groupe[0][0].name} »" + (" (montants agrandis)…" if montants else "…"))
+        self._avancer(tr("Relecture de « {0} »", groupe[0][0].name) + (tr(" (montants agrandis)…") if montants else "…"))
         fichiers = [c[0] for c in groupe]
         self.ctx.en_fond(lambda: [lecture.relire_capture(f, montants=montants) for f in fichiers],
                          lambda relues: self._lire_par_ia(groupe, regles, relues),
                          lambda _erreur: self._lire_par_ia(groupe, regles, []))
 
     def _lire_par_ia(self, groupe: list[tuple], regles, relues: list) -> None:
-        noms = ", ".join(f"« {c[0].name} »" for c in groupe)
+        noms = ", ".join(tr("« {0} »", c[0].name) for c in groupe)
         ia = self.ctx.ia
         if ia is None or ia.en_cours() or not ia.fonction_active("factures")[0]:
             self._decider_groupe(groupe, regles, None, relues)
@@ -166,14 +169,14 @@ class TraitementFactures(QObject):
         zooms = [t for r in relues for t in r.montants]
         texte = lecture.SEPARATEUR_PAGES.join([lu.texte for _, lu, _ in groupe] + zooms)
         images = [image for chemin, _, _ in groupe for image in lecture.images_pour_ia(chemin, pages=1)]
-        self._avancer(f"L'IA locale lit {noms} (résumé de commande)…")
+        self._avancer(tr("L'IA locale lit {0} (résumé de commande)…", noms))
 
         def travail(client, progression):
             return ia_resume.lire(client, images, texte, client.reglages.corrections)
 
         if not ia.lancer("factures", travail, lambda resultat: self._decider_groupe(groupe, regles, resultat, relues),
                          lambda _texte, _indisponible: self._decider_groupe(groupe, regles, None, relues),
-                         "L'IA locale lit un résumé de commande…"):
+                         tr("L'IA locale lit un résumé de commande…")):
             self._decider_groupe(groupe, regles, None, relues)
 
     def _decider_groupe(self, groupe: list[tuple], regles, resultat_ia, relues: list | None = None) -> None:
@@ -200,7 +203,7 @@ class TraitementFactures(QObject):
         relectures = [(resume_commande.montants(resume_commande.lire(t)), "zoom") for t in doc.relectures]
         resume_commande.reconcilier(doc, relectures + [(resume_commande.montants(resume_ia), "ia")])
         chemin, autres = groupe[0][0], [c[0] for c in groupe[1:]]
-        nom = chemin.name + (f" (+ {len(autres)} capture{'s' if len(autres) > 1 else ''})" if autres else "")
+        nom = chemin.name + (tr(" (+ {0} capture{1})", len(autres), 's' if len(autres) > 1 else '') if autres else "")
         texte = lecture.SEPARATEUR_PAGES.join(lu.texte for _, lu, _ in groupe)
         lu = lecture.Lecture(texte, groupe[0][1].methode, len(groupe))
         empreintes = [e for _, _, e in groupe]
@@ -213,13 +216,14 @@ class TraitementFactures(QObject):
                     self.ctx.modifie.emit()
                     return {"fichier": nom, "statut": "complété", "resume": faits[0]}
             raison = next(t for c, t in evaluation.raisons if c == "doublon")
-            return {"fichier": nom, "statut": "doublon", "resume": f"déjà importé, rien n'a été créé en double : {raison}"}
+            return {"fichier": nom, "statut": "doublon", "resume": tr("déjà importé, rien n'a été créé en double : {0}",
+                                                                      raison)}
         raisons = list(evaluation.raisons)
         if erreurs_ia and raisons:
-            raisons.append(("ia", "lecture par l'IA écartée en partie après 2 corrections : " + erreurs_ia[0]))
+            raisons.append(("ia", tr("lecture par l'IA écartée en partie après 2 corrections : ") + erreurs_ia[0]))
         auto = automatique.mode_automatique(self.db)
         if not auto:
-            raisons = raisons or [("manuel", "mode automatique désactivé dans les Paramètres")]
+            raisons = raisons or [("manuel", tr("mode automatique désactivé dans les Paramètres"))]
         if not raisons and auto:
             creation = automatique.creer_documents(self.db, chemin, [doc], chemin.name, pieces_jointes=autres)
             creation["livraison_a_completer"] = doc.date_livraison is None
@@ -243,13 +247,13 @@ class TraitementFactures(QObject):
         decoupe = decoupe or decoupage.decouper(lu.texte)
         if not decoupe.documents:
             evaluation = automatique.evaluer(self.db, lu, extraction, empreinte)
-            return self._en_attente(chemin, lu, empreinte, evaluation.raisons or [("lecture", "rien de lisible")])
+            return self._en_attente(chemin, lu, empreinte, evaluation.raisons or [("lecture", tr("rien de lisible"))])
         evaluations = self._evaluer(lu, decoupe, empreinte)
         doublons = [(d, ev) for d, ev in zip(decoupe.documents, evaluations) if "doublon" in ev.douteux]
         nouveaux = [(d, ev) for d, ev in zip(decoupe.documents, evaluations) if "doublon" not in ev.douteux]
         explications = [next(t for c, t in ev.raisons if c == "doublon") for _, ev in doublons]
         if not nouveaux:
-            texte = "déjà importé, rien n'a été créé en double : " + " ; ".join(dict.fromkeys(explications))
+            texte = tr("déjà importé, rien n'a été créé en double : ") + " ; ".join(dict.fromkeys(explications))
             return {"fichier": chemin.name, "statut": "doublon", "resume": texte}
         raisons = []
         for d, ev in nouveaux:
@@ -258,7 +262,7 @@ class TraitementFactures(QObject):
         raisons += [("ia", n) for n in notes_ia or []]
         auto = automatique.mode_automatique(self.db)
         if not auto:
-            raisons = raisons or [("manuel", "mode automatique désactivé dans les Paramètres")]
+            raisons = raisons or [("manuel", tr("mode automatique désactivé dans les Paramètres"))]
         if not raisons and auto:
             documents = [d for d, _ in nouveaux]
             creation = automatique.creer_documents(self.db, chemin, documents, chemin.name, explications)
@@ -293,7 +297,7 @@ class TraitementFactures(QObject):
             return False
         from ..ia import decoupage as ia_decoupage
         documents = [decoupe.documents[i] for i in cibles]
-        self._avancer(f"« {chemin.name} » : le total ne tombe pas juste, l'IA locale relit la facture…")
+        self._avancer(tr("« {0} » : le total ne tombe pas juste, l'IA locale relit la facture…", chemin.name))
 
         def travail(client, progression):
             return [ia_decoupage.corriger(client, d, client.reglages.corrections) for d in documents]
@@ -304,7 +308,7 @@ class TraitementFactures(QObject):
                 if corrige is not None:
                     decoupe.documents[i] = corrige
                 else:
-                    notes.append(f"{decoupe.documents[i].libelle()} : À VÉRIFIER — {explication}")
+                    notes.append(tr("{0} : À VÉRIFIER — {1}", decoupe.documents[i].libelle(), explication))
             try:
                 self._resultats.append(self.decider(chemin, lu, extraction, empreinte, decoupe, notes))
             except Exception as exc:  # noqa: BLE001
@@ -313,7 +317,7 @@ class TraitementFactures(QObject):
             self._suivant()
 
         return ia.lancer("factures", travail, continuer, lambda texte, _: continuer(None),
-                         "L'IA locale relit une facture dont le total ne tombe pas juste…")
+                         tr("L'IA locale relit une facture dont le total ne tombe pas juste…"))
 
     # --- fiches complétées (sans IA tout de suite, avec l'IA en fond) -----------------------
 
@@ -326,14 +330,14 @@ class TraitementFactures(QObject):
             try:
                 enrichissement.completer_sans_ia(self.db, achat_id, getattr(extraction, "carte", ""), creation_id)
             except Exception as exc:  # noqa: BLE001 - un complément raté ne défait jamais la création
-                message(f"Fiche non complétée ({type(exc).__name__}).", "orange")
+                message(tr("Fiche non complétée ({0}).", type(exc).__name__), "orange")
         if creation_id:
             creation = self.db.lire("creations_auto", creation_id)
             ids = json.loads(creation["achats"] or "[]") if creation else ids
         try:
             self._projets_apres_creation(ids, creation_id)
         except Exception as exc:  # noqa: BLE001 - un projet non proposé ne défait jamais la création
-            message(f"Projet non proposé ({type(exc).__name__}).", "orange")
+            message(tr("Projet non proposé ({0}).", type(exc).__name__), "orange")
         self._a_enrichir.extend(ids)
         self._enrichir_suivant()
         return ids
@@ -357,7 +361,7 @@ class TraitementFactures(QObject):
                 projets.rattacher(self.db, [achat_id], projet_id, automatique=True)
                 rattaches.append((achat_id, projet_id, raison))
             else:
-                projets.proposer(self.db, achat_id, projet_id, raison, "règles")
+                projets.proposer(self.db, achat_id, projet_id, raison, tr("règles"))
         if rattaches:
             noms = sorted({projets.lire(self.db, j)["nom"] for _, j, _ in rattaches})
 
@@ -365,10 +369,11 @@ class TraitementFactures(QObject):
                 for achat_id, projet_id, _ in rattaches:
                     projets.detacher(self.db, achat_id, projet_id)
                 self.ctx.modifie.emit()
-                message("Rattachement au projet annulé.", "ok")
+                message(tr("Rattachement au projet annulé."), "ok")
 
-            message(f"{pluriel(len(rattaches), 'achat rattaché', 'achats rattachés')} au projet "
-                    f"« {', '.join(noms)} » ({rattaches[0][2]}).", "info", [("Annuler", annuler)], duree=12000)
+            message(tr("{0} au projet « {1} » ({2}).",
+                       pluriel(len(rattaches), 'achat rattaché', 'achats rattachés'), ', '.join(noms),
+                       rattaches[0][2]), "info", [(defaire(), annuler)], duree=12000)
 
     def _enrichir_suivant(self) -> None:
         ia = self.ctx.ia
@@ -391,7 +396,7 @@ class TraitementFactures(QObject):
         del en_cours
 
         def travail(client, progression):
-            progression(0, 0, f"L'IA complète la fiche « {titre[:50]} »…")
+            progression(0, 0, tr("L'IA complète la fiche « {0} »…", titre[:50]))
             suggestions = enrichissement.proposer(client, achat_id, titre, categories, client.reglages.corrections)
             projet = None
             if demander_projet:
@@ -406,8 +411,8 @@ class TraitementFactures(QObject):
             if projet and self.db.lire("achats", achat_id) is not None:
                 projets.proposer(self.db, achat_id, projet[0], projet[1], "IA")
                 nom = projets.lire(self.db, projet[0])["nom"]
-                message(f"L'IA propose de ranger « {titre[:40]} » dans le projet « {nom} » : à valider dans la fiche "
-                        "de l'achat ou la page Projets.", "info", duree=9000)
+                message(tr("L'IA propose de ranger « {0} » dans le projet « {1} » : à valider dans la "
+                           "fiche de l'achat ou la page Projets.", titre[:40], nom), "info", duree=9000)
                 modifie = True
             if modifie:
                 self.ctx.modifie.emit()
@@ -417,13 +422,13 @@ class TraitementFactures(QObject):
             self._enrichissement_en_cours = False
             restants = len(self._a_enrichir) + 1
             self._a_enrichir.clear()                               # l'IA n'est pas là : inutile d'insister
-            if not self._absence_signalee and "désactivée" not in texte:  # une seule fois par session
+            if not self._absence_signalee and tr("désactivée") not in texte:  # une seule fois par session
                 self._absence_signalee = True
-                message(f"L'achat est bien créé. {pluriel(restants, 'fiche')} non complétée{'s' if restants > 1 else ''} "
-                        "par l'IA, qui n'est pas disponible sur ce PC.", "info")
+                message(tr("L'achat est bien créé. {0} non complétée{1} par l'IA, qui n'est pas disponible "
+                           "sur ce PC.", pluriel(restants, 'fiche'), 's' if restants > 1 else ''), "info")
 
         self._enrichissement_en_cours = True
-        if not ia.lancer("fiches", travail, fini, echec, "L'IA complète la fiche…"):
+        if not ia.lancer("fiches", travail, fini, echec, tr("L'IA complète la fiche…")):
             self._enrichissement_en_cours = False
 
     def _fin(self) -> None:
@@ -449,37 +454,38 @@ class TraitementFactures(QObject):
         if len(resultats) == 1 and crees:
             self.annoncer_creation(crees[0]["creation"])
             if crees[0].get("doublons"):
-                message(f"Déjà importé, non recréé : {' ; '.join(crees[0]['doublons'])}.", "info", duree=10000)
+                message(tr("Déjà importé, non recréé : {0}.", ' ; '.join(crees[0]['doublons'])), "info", duree=10000)
             return
         if len(resultats) == 1 and doublons:
-            message(f"« {doublons[0]['fichier']} » : {doublons[0]['resume']}.", "orange", duree=10000)
+            message(tr("« {0} » : {1}.", doublons[0]['fichier'], doublons[0]['resume']), "orange", duree=10000)
             return
         if len(resultats) == 1 and resultats[0]["statut"] == "complété":
-            message(f"« {resultats[0]['fichier']} » : {resultats[0]['resume']}.", "ok", duree=10000)
+            message(tr("« {0} » : {1}.", resultats[0]['fichier'], resultats[0]['resume']), "ok", duree=10000)
             return
         if len(resultats) == 1 and a_verifier:
-            message(f"« {a_verifier[0]['fichier']} » est à vérifier : {a_verifier[0]['resume']}.", "orange")
+            message(tr("« {0} » est à vérifier : {1}.", a_verifier[0]['fichier'], a_verifier[0]['resume']), "orange")
             self.verifier(a_verifier[0]["attente_id"])
             return
         if len(resultats) == 1 and erreurs:
-            message(f"« {erreurs[0]['fichier']} » : {erreurs[0]['resume']}", "rouge")
+            message(tr("« {0} » : {1}", erreurs[0]['fichier'], erreurs[0]['resume']), "rouge")
             return
-        texte = (f"{pluriel(len(crees), 'facture créée', 'factures créées')} automatiquement, "
-                 f"{len(a_verifier)} à vérifier" + (f", {len(erreurs)} illisible{'s' if len(erreurs) > 1 else ''}"
+        texte = (tr("{0} automatiquement, {1} à vérifier", pluriel(len(crees), 'facture créée', 'factures créées'),
+                    len(a_verifier)) + (tr(", {0} illisible{1}", len(erreurs),
+                                                       's' if len(erreurs) > 1 else '')
                                                     if erreurs else "")
-                 + (f", {len(doublons)} déjà importée{'s' if len(doublons) > 1 else ''}" if doublons else "") + ".")
+                 + (tr(", {0} déjà importée{1}", len(doublons), 's' if len(doublons) > 1 else '') if doublons else "") + ".")
         message(texte, "ok" if not a_verifier and not erreurs else "orange", duree=10000)
         PanneauResume(self, resultats, texte).ouvrir()
 
     def annoncer_creation(self, creation: dict) -> None:
         """« Achat créé : magasin, total » avec « Voir », « Corriger », « Annuler » (10 secondes)."""
-        actions = [("Voir", lambda: self.voir(creation)), ("Corriger", lambda: self.corriger(creation)),
-                   ("Annuler", lambda: self.annuler(creation))]
-        texte = f"Achat créé : {creation['resume']}"
+        actions = [(tr("Voir"), lambda: self.voir(creation)), (tr("Corriger"), lambda: self.corriger(creation)),
+                   (defaire(), lambda: self.annuler(creation))]
+        texte = tr("Achat créé : {0}", creation['resume'])
         if creation.get("livraison_a_completer"):
             # Résumé de commande sans date de livraison : la fiche s'ouvre sur le champ à compléter (pas de pop-up).
-            actions[0] = ("Date de livraison", lambda: self.voir(creation))
-            texte += ", livraison à compléter"
+            actions[0] = (tr("Date de livraison"), lambda: self.voir(creation))
+            texte += tr(", livraison à compléter")
         if creation.get("a_confirmer"):
             # Montant corrigé automatiquement (solution unique) : créé quand même, en orange sur la fiche.
             texte += f", {creation['a_confirmer']}"
@@ -492,7 +498,7 @@ class TraitementFactures(QObject):
     def annuler(self, creation: dict) -> bool:
         fait = automatique.annuler(self.db, creation["id"])
         self.ctx.modifie.emit()
-        message("Création annulée : achat, facture et colis supprimés." if fait else "Cette création a déjà été annulée.",
+        message(tr("Création annulée : achat, facture et colis supprimés.") if fait else tr("Cette création a déjà été annulée."),
                 "ok" if fait else "orange")
         return fait
 
@@ -500,7 +506,7 @@ class TraitementFactures(QObject):
         """Défait la création puis ouvre la page de vérification avec la même facture, pour la corriger."""
         donnees = self.memoire.get(creation["id"])
         if donnees is None or not Path(donnees[0]).is_file():
-            message("Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.", "orange")
+            message(tr("Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger."), "orange")
             self.voir(creation)
             return
         automatique.annuler(self.db, creation["id"])
@@ -531,13 +537,13 @@ class TraitementFactures(QObject):
         page = self.page_de_verification(chemin, lu, extraction, empreinte, raisons,
                                          automatique.joints_attente(attente))
         from .decoupage import PageDecoupage
-        verbe = "Découper" if isinstance(page, PageDecoupage) else "Vérifier"
-        page.setWindowTitle(f"{verbe} la facture : {attente['nom_original'] or chemin.name}")
+        verbe = tr("Découper") if isinstance(page, PageDecoupage) else tr("Vérifier")
+        page.setWindowTitle(tr("{0} la facture : {1}", verbe, attente['nom_original'] or chemin.name))
         valide = executer(page)
         if valide or not page.retour_demande:          # validée ou « Ignorer cette facture » : elle quitte la file
             automatique.retirer_attente(self.db, attente_id)
             if not valide:
-                message(f"« {attente['nom_original']} » ignorée (rien n'a été enregistré).", "info")
+                message(tr("« {0} » ignorée (rien n'a été enregistré).", attente['nom_original']), "info")
         self.file_changee.emit(automatique.nombre_en_attente(self.db))
         self.ctx.modifie.emit()
         return valide or not page.retour_demande
@@ -554,19 +560,19 @@ class PanneauResume(Panneau):
     def __init__(self, service: TraitementFactures, resultats: list[dict], titre: str):
         super().__init__()
         self.service = service
-        self.setWindowTitle("Factures traitées")
+        self.setWindowTitle(tr("Factures traitées"))
         self.setMinimumWidth(760)
-        self.tableau = Tableau(["Fichier", "Résultat", "Détail"], etirer=2, largeurs={0: 220, 1: 120})
+        self.tableau = Tableau([tr("Fichier"), tr("Résultat"), tr("Détail")], etirer=2, largeurs={0: 220, 1: 120})
         self.resultats = resultats
-        self.tableau.remplir([(n, [r["fichier"], r["statut"].capitalize(), r["resume"]])
+        self.tableau.remplir([(n, [r["fichier"], donnee(r["statut"]).capitalize(), r["resume"]])
                               for n, r in enumerate(resultats)])
         nombre = sum(1 for r in resultats if r["statut"] == "à vérifier")
-        self.b_verifier = bouton(f"Tout vérifier ({nombre})", self._verifier, principal=True)
+        self.b_verifier = bouton(tr("Tout vérifier ({0})", nombre), self._verifier, principal=True)
         self.b_verifier.setEnabled(nombre > 0)
         self.setLayout(colonne(
             etiquette(titre, "sousTitre", retour_ligne=True), self.tableau,
-            rangee(bouton("Voir l'achat", self._voir), bouton("Annuler cette création", self._annuler, danger=True),
-                   None, bouton("Fermer", self.reject), self.b_verifier),
+            rangee(bouton(tr("Voir l'achat"), self._voir), bouton(tr("Annuler cette création"), self._annuler, danger=True),
+                   None, bouton(tr("Fermer"), self.reject), self.b_verifier),
             espace=12))
         self.layout().setContentsMargins(22, 0, 22, 18)
 
@@ -582,8 +588,8 @@ class PanneauResume(Panneau):
     def _annuler(self) -> None:
         r = self._choisi()
         if r and r["statut"] == "créé" and self.service.annuler(r["creation"]):
-            r["statut"], r["resume"] = "annulé", r["resume"] + " (annulé)"
-            self.tableau.remplir([(n, [x["fichier"], x["statut"].capitalize(), x["resume"]])
+            r["statut"], r["resume"] = "annulé", r["resume"] + tr(" (annulé)")
+            self.tableau.remplir([(n, [x["fichier"], donnee(x["statut"]).capitalize(), x["resume"]])
                                   for n, x in enumerate(self.resultats)])
 
     def _verifier(self) -> None:

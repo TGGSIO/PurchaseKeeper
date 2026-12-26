@@ -15,6 +15,7 @@ from . import controles
 from .client import resserrer
 from .verification import (ORANGE, Erreur, Proposition, Resultat, avec_corrections, controler_champ, finaliser,
                            lire_champ)
+from ..langues import tr
 
 TACHE_TEXTE = "[tache:facture-texte]"
 TACHE_IMAGE = "[tache:facture-image]"
@@ -22,15 +23,15 @@ TACHE_NOMS = "[tache:noms-articles]"
 
 # (clé, libellé, sorte de contrôle)
 CHAMPS = [
-    ("magasin", "Magasin", "texte"),
-    ("date", "Date", "date"),
-    ("numero_facture", "N° de facture", "facture"),
-    ("numero_commande", "N° de commande", "commande"),
-    ("numero_suivi", "N° de suivi", "suivi"),
-    ("total", "Total TTC", "nombre"),
-    ("tva", "TVA", "nombre"),
-    ("frais_port", "Frais de port", "nombre"),
-    ("remise", "Remise", "nombre"),
+    ("magasin", tr("Magasin"), "texte"),
+    ("date", tr("Date"), "date"),
+    ("numero_facture", tr("N° de facture"), "facture"),
+    ("numero_commande", tr("N° de commande"), "commande"),
+    ("numero_suivi", tr("N° de suivi"), "suivi"),
+    ("total", tr("Total TTC"), "nombre"),
+    ("tva", tr("TVA"), "nombre"),
+    ("frais_port", tr("Frais de port"), "nombre"),
+    ("remise", tr("Remise"), "nombre"),
 ]
 LIBELLES = {cle: libelle for cle, libelle, _ in CHAMPS}
 
@@ -73,7 +74,7 @@ def champs_incertains(extraction: Extraction) -> list[str]:
         somme = round(sum(l.prix or 0 for l in extraction.lignes), 2)
         port = frais_de_port(extraction.texte) or 0
         if abs(somme - extraction.total) > 0.05 and abs(somme + port - extraction.total) > 0.05:
-            doutes.append("articles (la somme des lignes ne fait pas le total)")
+            doutes.append(tr("articles (la somme des lignes ne fait pas le total)"))
     if not extraction.numero_facture and not extraction.numero_commande:
         doutes.append("numéros")
     return doutes
@@ -124,7 +125,7 @@ def lire_image(client, images: list[bytes], texte_ocr: str = "", aujourd_hui: da
     if not exploitable:
         for p in resultat.toutes():
             if p.statut == "vert":
-                p.statut, p.raison = ORANGE, "lu sur l'image ; aucun texte OCR pour le contrôler"
+                p.statut, p.raison = ORANGE, tr("lu sur l'image ; aucun texte OCR pour le contrôler")
     resultat.extra["ocr_exploitable"] = exploitable
     resultat.message = _resume(resultat)
     return resultat
@@ -145,7 +146,8 @@ def analyser(donnees: dict, texte: str | None, aujourd_hui: date, image: bool = 
     tva, total = resultat.propositions.get("tva"), resultat.propositions.get("total")
     if tva and total and isinstance(tva.valeur, float) and isinstance(total.valeur, float) \
             and tva.valeur > total.valeur * 0.25:
-        erreurs.append(Erreur("tva", f"la TVA ({controles.euro(tva.valeur)}) dépasse 25 % du total : ce n'est pas plausible"))
+        erreurs.append(Erreur("tva", tr("la TVA ({0}) dépasse 25 % du total : ce n'est pas plausible",
+                                        controles.euro(tva.valeur))))
 
     articles = donnees.get("articles") if isinstance(donnees, dict) else None
     montants = []
@@ -177,11 +179,11 @@ def _adapter_image(erreurs: list[Erreur]) -> list[Erreur]:
     """Lecture d'image : une valeur absente du texte OCR n'est pas forcément fausse (l'OCR a pu échouer)."""
     adaptees = []
     for e in erreurs:
-        if "la phrase citée" in e.message or "ne figure pas dans la phrase" in e.message:
+        if tr("la phrase citée") in e.message or tr("ne figure pas dans la phrase") in e.message:
             continue
-        if "n'apparaît pas dans le texte" in e.message:
-            adaptees.append(Erreur(e.cle, e.message.replace("n'apparaît pas dans le texte",
-                                                             "lu sur l'image mais absent du texte reconnu par l'OCR")))
+        if tr("n'apparaît pas dans le texte") in e.message:
+            adaptees.append(Erreur(e.cle, e.message.replace(
+                tr("n'apparaît pas dans le texte"), tr("lu sur l'image mais absent du texte reconnu par l'OCR"))))
         else:
             adaptees.append(e)
     return adaptees
@@ -192,35 +194,36 @@ def _controler_article(numero: int, article: dict, texte: str | None, image: boo
     nom = str(article.get("nom")).strip()
     phrase = str(article.get("phrase") or "")
     erreurs: list[Erreur] = []
-    p_nom = Proposition(cle, f"Article {numero}", valeur=nom, source=phrase)
+    p_nom = Proposition(cle, tr("Article {0}", numero), valeur=nom, source=phrase)
     quantite = controles.lire_nombre(article.get("quantite")) or 1
     if quantite != int(quantite) or not 1 <= quantite <= 999:
-        erreurs.append(Erreur(cle, f"ligne {numero} : la quantité « {article.get('quantite')} » n'est pas plausible"))
+        erreurs.append(Erreur(cle, tr("ligne {0} : la quantité « {1} » n'est pas plausible", numero,
+                                      article.get('quantite'))))
         quantite = 1
-    p_quantite = Proposition(cle, f"Quantité ligne {numero}", valeur=int(quantite))
+    p_quantite = Proposition(cle, tr("Quantité ligne {0}", numero), valeur=int(quantite))
     montant = controles.lire_nombre(article.get("montant"))
     unitaire = controles.lire_nombre(article.get("prix_unitaire"))
     if montant is None and unitaire is not None:
         montant = round(unitaire * quantite, 2)
-    p_montant = Proposition(cle, f"Montant ligne {numero}", valeur=None if montant is None else round(montant, 2))
+    p_montant = Proposition(cle, tr("Montant ligne {0}", numero), valeur=None if montant is None else round(montant, 2))
     if texte is not None:
         if not controles.texte_present(nom, texte, seuil=0.6):
-            erreurs.append(Erreur(cle, f"ligne {numero} : l'article « {nom} » n'apparaît pas dans le texte", True))
+            erreurs.append(Erreur(cle, tr("ligne {0} : l'article « {1} » n'apparaît pas dans le texte", numero, nom), True))
         if montant is not None and not controles.nombre_present(montant, texte):
-            erreurs.append(Erreur(cle, f"ligne {numero} : le montant {controles.euro(montant)} n'apparaît pas "
-                                       "dans le texte", True))
+            erreurs.append(Erreur(cle, tr("ligne {0} : le montant {1} n'apparaît pas dans le texte", numero,
+                                          controles.euro(montant)), True))
         if unitaire is not None and quantite > 1 and not controles.nombre_present(unitaire, texte):
-            erreurs.append(Erreur(cle, f"ligne {numero} : le prix unitaire {controles.euro(unitaire)} n'apparaît "
-                                       "pas dans le texte"))
+            erreurs.append(Erreur(cle, tr("ligne {0} : le prix unitaire {1} n'apparaît pas dans le texte", numero,
+                                          controles.euro(unitaire))))
         position = controles.localiser(phrase, texte) if phrase else None
         if phrase and position is None and not image:
-            erreurs.append(Erreur(cle, f"ligne {numero} : la phrase citée n'apparaît pas dans le texte"))
+            erreurs.append(Erreur(cle, tr("ligne {0} : la phrase citée n'apparaît pas dans le texte", numero)))
         p_nom.position = position or controles.localiser(nom, texte)
     if montant is None:
-        erreurs.append(Erreur(cle, f"ligne {numero} : montant manquant pour « {nom} »"))
+        erreurs.append(Erreur(cle, tr("ligne {0} : montant manquant pour « {1} »", numero, nom)))
     erreurs.extend(Erreur(cle, m) for m in controles.controler_ligne(numero, quantite, unitaire, montant))
     if article.get("sur") is False:
-        erreurs.append(Erreur(cle, f"ligne {numero} : tu as indiqué un doute ; relis cette ligne"))
+        erreurs.append(Erreur(cle, tr("ligne {0} : tu as indiqué un doute ; relis cette ligne", numero)))
     if image:
         erreurs = _adapter_image(erreurs)
     return {"nom": p_nom, "quantite": p_quantite, "montant": p_montant}, erreurs
@@ -232,13 +235,14 @@ def _resume(resultat: Resultat) -> str:
     verts = sum(1 for p in noms if p.statut == "vert")
     a_verifier = sum(1 for p in noms if p.statut == "orange")
     rouges = sum(1 for p in noms if p.statut == "rouge")
-    morceaux = [f"{verts} vérifié{'s' if verts > 1 else ''}"]
+    morceaux = [tr("{0} vérifié{1}", verts, 's' if verts > 1 else '')]
     if a_verifier:
-        morceaux.append(f"{a_verifier} à vérifier")
+        morceaux.append(tr("{0} à vérifier", a_verifier))
     if rouges:
-        morceaux.append(f"{rouges} non retrouvé{'s' if rouges > 1 else ''} (laissé{'s' if rouges > 1 else ''} vide{'s' if rouges > 1 else ''})")
-    correction = {0: "", 1: ", après 1 correction"}.get(resultat.corrections, f", après {resultat.corrections} corrections")
-    return f"Propositions de l'IA : {', '.join(morceaux)}{correction}."
+        morceaux.append(tr("{0} non retrouvé{1} (laissé{2} vide{3})", rouges, 's' if rouges > 1 else '',
+                           's' if rouges > 1 else '', 's' if rouges > 1 else ''))
+    correction = {0: "", 1: tr(", après 1 correction")}.get(resultat.corrections, tr(", après {0} corrections", resultat.corrections))
+    return tr("Propositions de l'IA : {0}{1}.", ', '.join(morceaux), correction)
 
 
 # --- Nettoyage des noms d'articles --------------------------------------------------------
@@ -272,13 +276,13 @@ def nettoyer_noms(client, noms: list[str], corrections: int = 2) -> list[dict]:
             if not propose.get("nom") or cle in restantes:
                 resultats.append({"original": original, "propose": "", "marque": "", "modele": "", "capacite": "",
                                   "couleur": "", "statut": "orange" if cle in restantes else "gris",
-                                  "raison": restantes.get(cle, "pas de proposition")})
+                                  "raison": restantes.get(cle, tr("pas de proposition"))})
                 continue
             supposes = [c for c in ("marque", "couleur") if propose.get(c) and
                         not controles.texte_present(propose[c], original, seuil=1.0)]
             statut = "orange" if supposes or compte.get(cle, 0) >= 2 else "vert"
-            raison = (f"{' et '.join(supposes)} supposé{'s' if len(supposes) > 1 else ''} d'après le nom"
-                      if supposes else ("corrigé 2 fois" if compte.get(cle, 0) >= 2 else "aucun chiffre ajouté"))
+            raison = (tr("{0} supposé{1} d'après le nom", tr(' et ').join(supposes), 's' if len(supposes) > 1 else '')
+                      if supposes else (tr("corrigé 2 fois") if compte.get(cle, 0) >= 2 else tr("aucun chiffre ajouté")))
             resultats.append({"original": original, "propose": propose["nom"], **{
                 c: str(propose.get(c) or "") for c in ("marque", "modele", "capacite", "couleur")},
                 "statut": statut, "raison": raison})
@@ -303,7 +307,8 @@ def _analyser_noms(donnees: dict, lot: list[str]) -> tuple[dict, list[Erreur]]:
         for champ in ("nom", "modele", "capacite"):
             ajoutes |= set(re.findall(r"\d+", str(article.get(champ) or ""))) - chiffres_origine
         if ajoutes:
-            erreurs.append(Erreur(f"nom{n}", f"article {n} (« {original} ») : les chiffres {', '.join(sorted(ajoutes))} "
-                                             "n'existent pas dans le nom d'origine, ne les invente pas"))
+            erreurs.append(Erreur(f"nom{n}", tr("article {0} (« {1} ») : les chiffres {2} n'existent pas "
+                                                "dans le nom d'origine, ne les invente pas", n, original,
+                                                ', '.join(sorted(ajoutes)))))
         trouves[n] = article
     return trouves, erreurs

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QV
 
 from . import NOM_APPLI, VERSION, chemins, echanges, securite
 from .base import Base, sauvegarde_auto
+from .langues import tr
 
 NOM_INSTANCE = "InventaireDepenses-instance-"
 
@@ -44,8 +45,8 @@ def _erreur_imprevue(type_, valeur, trace) -> None:
         return              # une tâche s'est terminée pendant le verrouillage : elle sera refaite plus tard
     _journal(resume_erreur(type_, trace))
     from .ui.hote import message
-    message(f"Une erreur inattendue s'est produite ({type_.__name__}). L'appli continue de "
-            f"fonctionner ; l'endroit du problème est noté dans {chemins.dossier_base() / 'journal.log'}.", "rouge")
+    message(tr("Une erreur inattendue s'est produite ({0}). L'appli continue de fonctionner ; l'endroit du "
+               "problème est noté dans {1}.", type_.__name__, chemins.dossier_base() / 'journal.log'), "rouge")
 
 
 def _message_au_prochain_demarrage(texte: str, niveau: str = "info") -> None:
@@ -65,7 +66,7 @@ class FenetreErreur(QMainWindow):
         label = QLabel(texte)
         label.setWordWrap(True)
         label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        quitter = QPushButton("Quitter")
+        quitter = QPushButton(tr("Quitter"))
         quitter.clicked.connect(QApplication.instance().quit)
         centre = QWidget()
         disposition = QVBoxLayout(centre)
@@ -110,6 +111,7 @@ class InstanceUnique:
 def _relancer(instance: InstanceUnique) -> None:
     """Redémarre l'appli (après un changement de dossier ou une restauration)."""
     instance.fermer()
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"     # le .exe relancé prépare ses propres fichiers
     if getattr(sys, "frozen", False):
         QProcess.startDetached(sys.executable, [])
     else:
@@ -121,7 +123,7 @@ def principal(arguments: list[str]) -> int:
     sys.excepthook = _erreur_imprevue
     try:
         # Sans cela, Windows regroupe l'appli avec « Python » dans la barre des tâches.
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("InventaireDepenses")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("PurchaseKeeper")
     except (AttributeError, OSError):
         pass
     appli = QApplication(sys.argv[:1])
@@ -163,9 +165,9 @@ def principal(arguments: list[str]) -> int:
             raise RuntimeError("base chiffrée mais fichier « securite.json » absent")
     except Exception as exc:  # noqa: BLE001
         _journal(f"Ouverture de la base impossible ({type(exc).__name__})")
-        erreur = FenetreErreur(f"La base de données ne peut pas être ouverte :\n{exc}\n\n"
-                               f"Dossier : {chemins.dossier_donnees()}\nUne copie récente se trouve dans le "
-                               "sous-dossier « sauvegardes ».")
+        erreur = FenetreErreur(tr("La base de données ne peut pas être ouverte :\n{0}\n\nDossier : {1}\nUne "
+                                  "copie récente se trouve dans le sous-dossier « sauvegardes ».", exc,
+                                  chemins.dossier_donnees()))
         erreur.show()
         appli.exec()
         return 1
@@ -213,12 +215,12 @@ def principal(arguments: list[str]) -> int:
         if derniere_sauvegarde is None or c is None or not securite.est_chiffre(derniere_sauvegarde):
             return
         if verifier_sauvegarde(derniere_sauvegarde, c):
-            fenetre.hote.message("Sauvegarde automatique du jour faite et vérifiée : elle est chiffrée et "
-                                 "s'ouvre correctement.", "ok")
+            fenetre.hote.message(tr("Sauvegarde automatique du jour faite et vérifiée : elle est chiffrée et "
+                                 "s'ouvre correctement."), "ok")
         else:
-            _journal("Sauvegarde automatique : vérification échouée")
-            fenetre.hote.message("La sauvegarde automatique du jour n'a pas passé la vérification. Faites une "
-                                 "sauvegarde complète dans Réglages > Données.", "rouge", duree=20000)
+            _journal(tr("Sauvegarde automatique : vérification échouée"))
+            fenetre.hote.message(tr("La sauvegarde automatique du jour n'a pas passé la vérification. Faites une "
+                                 "sauvegarde complète dans Réglages > Données."), "rouge", duree=20000)
 
     def verrouillee() -> None:
         ctx.ia.annuler()
@@ -231,25 +233,25 @@ def principal(arguments: list[str]) -> int:
         try:
             echanges.verifier_zip(chemin, secret or None)
         except echanges.SecretRequis:
-            message("Restauration impossible : cette sauvegarde est chiffrée, il faut son mot de passe.", "rouge")
+            message(tr("Restauration impossible : cette sauvegarde est chiffrée, il faut son mot de passe."), "rouge")
             return
         except securite.MotDePasseIncorrect:
-            message("Restauration impossible : mot de passe ou clé de secours incorrect pour cette sauvegarde.",
+            message(tr("Restauration impossible : mot de passe ou clé de secours incorrect pour cette sauvegarde."),
                     "rouge")
             return
         except echanges.SauvegardeInvalide as exc:
-            message(f"Restauration impossible : {exc}", "rouge")
+            message(tr("Restauration impossible : {0}", exc), "rouge")
             return
         verrouillee()
         db.fermer()
         try:
             ancien = echanges.restaurer_zip(chemin, secret or None)
-            _message_au_prochain_demarrage(f"Restauration terminée : les données ont été restaurées. Les anciennes "
-                                           f"sont dans : {ancien}", "ok")
+            _message_au_prochain_demarrage(tr("Restauration terminée : les données ont été restaurées. Les "
+                                              "anciennes sont dans : {0}", ancien), "ok")
         except Exception as exc:  # noqa: BLE001
-            _journal(f"Restauration impossible ({type(exc).__name__})")
-            _message_au_prochain_demarrage(f"La restauration a échoué ({type(exc).__name__}) : rien n'a été "
-                                           "remplacé.", "rouge")
+            _journal(tr("Restauration impossible ({0})", type(exc).__name__))
+            _message_au_prochain_demarrage(tr("La restauration a échoué ({0}) : rien n'a été remplacé.",
+                                              type(exc).__name__), "rouge")
         securite.verrouiller()
         _relancer(instance)
 

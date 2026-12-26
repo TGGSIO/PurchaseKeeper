@@ -29,6 +29,7 @@ from datetime import date, timedelta
 from ..outils import euro, pluriel, sans_accents, trouver_dates
 from .extraction import (_RE_COMMANDE, _RE_FACTURE, _NUM, Extraction, _montants, _numero, extraire, frais_de_port,
                          normaliser)
+from ..langues import tr
 
 SEPARATEUR = "\f"
 # Version 1.9.2 : le total doit tomber juste AU CENTIME (aucun ✓ pour 1 ou 2 centimes d'écart). Seul l'arrondi de
@@ -119,13 +120,14 @@ class Document:
                 and abs(self.ecart) <= TOLERANCE)
 
     def libelle(self) -> str:
-        pages = f"page {self.pages[0]}" if len(self.pages) == 1 else f"pages {self.pages[0]} à {self.pages[-1]}"
+        pages = tr("page {0}", self.pages[0]) if len(self.pages) == 1 else tr("pages {0} à {1}", self.pages[0],
+                                                                        self.pages[-1])
         if self.nature == "justificatif":
-            pages = "capture" if len(self.pages) == 1 else f"{len(self.pages)} captures"
-            return (f"Justificatif d'achat (pas une facture TVA) · commande "
-                    f"{self.extraction.numero_commande or '(sans numéro)'} · {pages}")
-        nom = "Avoir" if self.nature == "avoir" else "Facture"
-        return f"{nom} {self.numero or '(sans numéro)'} · {pages}"
+            pages = tr("capture") if len(self.pages) == 1 else tr("{0} captures", len(self.pages))
+            return (tr("Justificatif d'achat (pas une facture TVA) · commande {0} · {1}",
+                       self.extraction.numero_commande or tr('(sans numéro)'), pages))
+        nom = tr("Avoir") if self.nature == "avoir" else tr("Facture")
+        return f"{nom} {self.numero or tr('(sans numéro)')} · {pages}"
 
     def explication_total(self) -> str:
         """« 3 articles 120,00 € + port 4,99 € − remise 10,00 € = 114,99 € » et le verdict."""
@@ -135,16 +137,16 @@ class Document:
             a = self.articles[0]                       # « (2 × 37,07 €) » : quantité × prix unitaire vérifiable
             texte += f" ({a.quantite} × {euro(a.prix_unitaire)})"
         if self.port:
-            texte += f" + port {euro(self.port)}"
+            texte += tr(" + port {0}", euro(self.port))
         if self.remise:
-            texte += f" − {'rabais' if justificatif else 'remise'} {euro(self.remise)}"
+            texte += f" − {tr('rabais') if justificatif else tr('remise')} {euro(self.remise)}"
         texte += f" = {euro(self.attendu)}"
-        quoi = "total payé" if justificatif else "total de la facture"
+        quoi = tr("total payé") if justificatif else tr("total de la facture")
         if self.total is None:
-            return texte + f" ; {quoi} introuvable"
+            return texte + tr(" ; {0} introuvable", quoi)
         if self.coherent:                              # mêmes valeurs que les champs affichés, au centime près
             return texte + f" = {quoi} {euro(self.total)} ✓"
-        return texte + f", mais le {quoi} est {euro(self.total)} (écart {euro(self.ecart)})"
+        return texte + tr(", mais le {0} est {1} (écart {2})", quoi, euro(self.total), euro(self.ecart))
 
 
 @dataclass

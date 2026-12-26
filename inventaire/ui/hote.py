@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QSizePolicy, QStacke
 
 from . import mouvement, theme
 from .controles import Bouton, BoutonIcone, Fond, Icone, dessiner_ombre, ecrire, flouter, peintre, rond
+from ..langues import defaire, revenir, tr
 
 _hote: "Hote | None" = None
 HISTORIQUE_MAX = 300
@@ -100,8 +101,8 @@ class Panneau(Fond):
         self.entete = QWidget(self)
         self.entete.setObjectName("entetePanneau")
         self.libelle_titre = _Titre()
-        self.b_retour = BoutonIcone("gauche", "Retour", self.reject, taille=17, epaisseur=1.8)
-        self.b_fermer = BoutonIcone("croix", "Fermer (Échap)", self.reject, cote=30, taille=15, fond=True)
+        self.b_retour = BoutonIcone("gauche", revenir(), self.reject, taille=17, epaisseur=1.8)
+        self.b_fermer = BoutonIcone("croix", tr("Fermer (Échap)"), self.reject, cote=30, taille=15, fond=True)
         ligne = QHBoxLayout(self.entete)
         if self.mode == "lateral":
             ligne.setContentsMargins(22, 16, 16, 12)
@@ -327,7 +328,7 @@ class Toast(QFrame):
             boutons.addWidget(b)
         if liste:
             self.action = self.actions[liste[-1][0]]          # la dernière (« Annuler » le plus souvent)
-        self.b_fermer = BoutonIcone("croix", "Fermer", self.fermer, cote=26, taille=13)
+        self.b_fermer = BoutonIcone("croix", tr("Fermer"), self.fermer, cote=26, taille=13)
         ligne.addWidget(self.b_fermer, 0, Qt.AlignmentFlag.AlignVCenter if self.court else Qt.AlignmentFlag.AlignTop)
         colonne.addLayout(ligne)
         if liste:
@@ -765,26 +766,26 @@ def supprimer_avec_annulation(db, texte: str, action, quand_fini=None, duree: in
     def annuler() -> None:
         try:
             if db.cx.total_changes != apres:
-                message("Annulation impossible : d'autres modifications ont été faites depuis.", "orange")
+                message(tr("Annulation impossible : d'autres modifications ont été faites depuis."), "orange")
                 return
             instantane.backup(db.cx)
             if hasattr(db, "sauver"):
                 db.sauver(force=True)            # base chiffrée : la version remise en place est réécrite
         except sqlite3.Error:
-            message("Annulation impossible : délai dépassé.", "orange")
+            message(tr("Annulation impossible : délai dépassé."), "orange")
             return
         finally:
             _fermer(instantane)
         corbeille.restaurer(fichiers)
         if quand_fini:
             quand_fini()
-        message("Suppression annulée.", "ok")
+        message(tr("Suppression annulée."), "ok")
 
     h = hote()
     if h is None:
         _fermer(instantane)
         return
-    h.message(texte, "ok", ("Annuler", annuler), duree)
+    h.message(texte, "ok", (defaire(), annuler), duree)
     QTimer.singleShot(duree + 1000, lambda: _fermer(instantane))
 
 

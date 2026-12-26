@@ -1,4 +1,4 @@
-"""Fabrique InventaireDepenses.exe, en gardant toujours la version précédente qui marche.
+"""Fabrique PurchaseKeeper.exe, en gardant toujours la version précédente qui marche.
 
 Étapes (on s'arrête à la première qui échoue, et l'ancien .exe reste en place) :
   1. lancer tous les tests ;
@@ -23,7 +23,8 @@ from datetime import datetime
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
-NOM = "InventaireDepenses"
+NOM = "PurchaseKeeper"
+ANCIEN_NOM = "InventaireDepenses"                 # jusqu'à la version 3.1
 DIST = RACINE / "dist"
 BACKUPS = RACINE / "backups"
 PROVISOIRE = RACINE / "build" / "nouveau"
@@ -79,7 +80,8 @@ def essayer(exe: Path) -> dict:
     etape("3. Essai du nouveau .exe")
     with tempfile.TemporaryDirectory() as tmp:
         sortie = Path(tmp) / "captures"
-        environnement = {**os.environ, "INVENTAIRE_DOSSIER": str(Path(tmp) / "donnees")}
+        environnement = {**os.environ, "INVENTAIRE_DOSSIER": str(Path(tmp) / "donnees"),
+                         "INVENTAIRE_LANGUE": "fr"}         # l'essai cherche les textes français
         environnement.pop("QT_QPA_PLATFORM", None)
         resultat = subprocess.run([str(exe), "--demo", "--autotest", str(sortie)], env=environnement, timeout=300)
         fichier = sortie / "rapport.json"
@@ -107,11 +109,13 @@ def installer(exe: Path) -> Path:
     DIST.mkdir(exist_ok=True)
     BACKUPS.mkdir(exist_ok=True)
     cible = DIST / f"{NOM}.exe"
-    if cible.exists():
-        date_ancien = datetime.fromtimestamp(cible.stat().st_mtime).strftime("%Y-%m-%d_%H%M")
-        garde = BACKUPS / f"{NOM}_precedent_{date_ancien}.exe"
+    for ancien in (cible, DIST / f"{ANCIEN_NOM}.exe"):
+        if not ancien.exists():
+            continue
+        date_ancien = datetime.fromtimestamp(ancien.stat().st_mtime).strftime("%Y-%m-%d_%H%M")
+        garde = BACKUPS / f"{ancien.stem}_precedent_{date_ancien}.exe"
         try:
-            shutil.move(str(cible), str(garde))
+            shutil.move(str(ancien), str(garde))
         except PermissionError:
             sys.exit("L'ancien .exe est en cours d'utilisation : quittez l'appli (clic droit sur son icône près "
                      "de l'horloge, « Quitter ») puis relancez la compilation.")

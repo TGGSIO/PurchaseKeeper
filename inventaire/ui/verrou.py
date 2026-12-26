@@ -16,9 +16,10 @@ from .composants import bouton, colonne, definir_niveau, etiquette, rangee
 from .controles import Defilement, Fond, Interrupteur
 from .hote import Panneau
 from .illustrations import Illustration
+from ..langues import revenir, tr
 
-AVERTISSEMENT = ("Sans le mot de passe NI la clé de secours, vos données sont définitivement illisibles : "
-                 "personne ne pourra les récupérer, pas même l'auteur de l'appli.")
+AVERTISSEMENT = (tr("Sans le mot de passe NI la clé de secours, vos données sont définitivement illisibles : "
+                 "personne ne pourra les récupérer, pas même l'auteur de l'appli."))
 
 
 def champ_mot_de_passe(indication: str) -> QLineEdit:
@@ -30,7 +31,7 @@ def champ_mot_de_passe(indication: str) -> QLineEdit:
 
 
 def case_afficher(*champs: QLineEdit) -> Interrupteur:
-    case = Interrupteur("Afficher")
+    case = Interrupteur(tr("Afficher"))
     case.setFixedWidth(120)
     case.toggled.connect(lambda oui: [c.setEchoMode(QLineEdit.EchoMode.Normal if oui else QLineEdit.EchoMode.Password)
                                       for c in champs])
@@ -76,14 +77,14 @@ class CleSecours(QWidget):
         self.cle.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.cle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.etat = etiquette("", retour_ligne=True)
-        self.case = Interrupteur("J'ai noté ma clé de secours dans un endroit sûr")
+        self.case = Interrupteur(tr("J'ai noté ma clé de secours dans un endroit sûr"))
         self.case.toggled.connect(self.notee.emit)
         self.setLayout(colonne(
-            etiquette("Votre clé de secours", "titre2"),
-            etiquette("Elle remplace le mot de passe si vous l'oubliez. Notez-la sur papier ou enregistrez-la sur une "
-                      "clé USB rangée à part, pas dans le dossier de l'appli.", "discret", retour_ligne=True),
+            etiquette(tr("Votre clé de secours"), "titre2"),
+            etiquette(tr("Elle remplace le mot de passe si vous l'oubliez. Notez-la sur papier ou enregistrez-la sur une "
+                      "clé USB rangée à part, pas dans le dossier de l'appli."), "discret", retour_ligne=True),
             self.cle,
-            rangee(None, bouton("Copier", self.copier), bouton("Enregistrer dans un fichier…", self.enregistrer), None),
+            rangee(None, bouton(tr("Copier"), self.copier), bouton(tr("Enregistrer dans un fichier…"), self.enregistrer), None),
             self.etat, etiquette(AVERTISSEMENT, niveau="orange", retour_ligne=True), self.case, espace=10))
         self.definir(cle)
 
@@ -95,30 +96,31 @@ class CleSecours(QWidget):
 
     def copier(self) -> None:
         QGuiApplication.clipboard().setText(self._cle)
-        self.etat.setText("Clé copiée. Collez-la dans un endroit sûr, puis videz le presse-papiers.")
+        self.etat.setText(tr("Clé copiée. Collez-la dans un endroit sûr, puis videz le presse-papiers."))
         definir_niveau(self.etat, "ok")
 
     def enregistrer(self) -> None:
-        defaut = Path.home() / "Documents" / "Inventaire - cle de secours.txt"
+        defaut = Path.home() / tr("Documents") / tr("Inventaire - cle de secours.txt")
         from .hote import hote
         if hote() is None:              # création du mot de passe : la fenêtre n'a pas encore ses pages
             self.demande_fichier.emit(defaut)
             return
         from .choix_fichier import choisir_enregistrement
-        chemin = choisir_enregistrement("Enregistrer la clé de secours", defaut, (".txt",))
+        chemin = choisir_enregistrement(tr("Enregistrer la clé de secours"), defaut, (".txt",))
         if chemin:
             self.ecrire(chemin)
 
     def ecrire(self, chemin: Path) -> None:
         try:
             Path(chemin).write_text(
-                f"{NOM_APPLI} : clé de secours\n\n{self._cle}\n\nElle permet de choisir un nouveau mot de passe si "
-                "vous oubliez le vôtre. Gardez ce fichier hors de l'ordinateur (clé USB, papier).\n", encoding="utf-8")
+                tr("{0} : clé de secours\n\n{1}\n\nElle permet de choisir un nouveau mot de passe si vous "
+                   "oubliez le vôtre. Gardez ce fichier hors de l'ordinateur (clé USB, papier).\n", NOM_APPLI,
+                   self._cle), encoding="utf-8")
         except OSError as exc:
-            self.etat.setText(f"Enregistrement impossible ({type(exc).__name__}).")
+            self.etat.setText(tr("Enregistrement impossible ({0}).", type(exc).__name__))
             definir_niveau(self.etat, "rouge")
             return
-        self.etat.setText(f"Clé enregistrée dans : {chemin}")
+        self.etat.setText(tr("Clé enregistrée dans : {0}", chemin))
         definir_niveau(self.etat, "ok")
 
 
@@ -150,10 +152,10 @@ def _centre(texte: str, nom: str):
 class NouveauMotDePasse(QWidget):
     """Mot de passe + confirmation + solidité. `valeur()` renvoie le mot de passe s'il est acceptable."""
 
-    def __init__(self, indication: str = "Mot de passe (10 caractères au moins)"):
+    def __init__(self, indication: str = tr("Mot de passe (10 caractères au moins)")):
         super().__init__()
         self.mdp = champ_mot_de_passe(indication)
-        self.confirmation = champ_mot_de_passe("Le même, une seconde fois")
+        self.confirmation = champ_mot_de_passe(tr("Le même, une seconde fois"))
         self.solidite = Solidite()
         self.mdp.textChanged.connect(self.solidite.evaluer)
         self.setLayout(colonne(rangee(self.mdp, case_afficher(self.mdp, self.confirmation)), self.solidite,
@@ -162,11 +164,11 @@ class NouveauMotDePasse(QWidget):
     def erreur(self) -> str:
         m = self.mdp.text()
         if len(m) < securite.LONGUEUR_MINIMUM:
-            return f"Le mot de passe doit faire au moins {securite.LONGUEUR_MINIMUM} caractères."
+            return tr("Le mot de passe doit faire au moins {0} caractères.", securite.LONGUEUR_MINIMUM)
         if m != self.confirmation.text():
-            return "Les deux mots de passe ne sont pas identiques."
+            return tr("Les deux mots de passe ne sont pas identiques.")
         if securite.solidite(m)[0] < 1:
-            return "Ce mot de passe est trop facile à deviner."
+            return tr("Ce mot de passe est trop facile à deviner.")
         return ""
 
     def vider(self) -> None:
@@ -174,9 +176,9 @@ class NouveauMotDePasse(QWidget):
         self.confirmation.clear()
 
 
-CONSEILS = ("Conseils : une phrase de plusieurs mots est facile à retenir et difficile à deviner "
+CONSEILS = (tr("Conseils : une phrase de plusieurs mots est facile à retenir et difficile à deviner "
             "(ex. « Mon vélo bleu dort au garage ! »). N'utilisez pas le mot de passe d'un autre site. "
-            "Il n'est écrit nulle part : l'appli ne peut pas vous le rappeler.")
+            "Il n'est écrit nulle part : l'appli ne peut pas vous le rappeler."))
 
 
 class EcranCreation(QStackedWidget):
@@ -193,16 +195,16 @@ class EcranCreation(QStackedWidget):
         # Étape 1 : le mot de passe
         self.nouveau = NouveauMotDePasse()
         self.erreur1 = etiquette("", retour_ligne=True)
-        self.b_creer = bouton("Continuer", self._etape_cle, principal=True)
+        self.b_creer = bouton(tr("Continuer"), self._etape_cle, principal=True)
         self.nouveau.confirmation.returnPressed.connect(self._etape_cle)
         base_claire, fichiers = migration_securite.a_chiffrer(self.dossier)
-        existant = (f"Vos données actuelles (la base{' et ' + str(len(fichiers)) + ' fichiers' if fichiers else ''}) "
-                    "seront ensuite chiffrées. Une copie non chiffrée est d'abord mise de côté par sécurité ; vous "
-                    "pourrez la supprimer dans Réglages, partie Sécurité.") if base_claire or fichiers else ""
+        existant = (tr("Vos données actuelles (la base{0}) seront ensuite chiffrées. Une copie non "
+                       "chiffrée est d'abord mise de côté par sécurité ; vous pourrez la supprimer dans "
+                       "Réglages, partie Sécurité.", tr(' et ') + str(len(fichiers)) + tr(' fichiers') if fichiers else '')) if base_claire or fichiers else ""
         elements = [
-            _centre("Protéger l'appli par un mot de passe", "prixFiche"),
-            _centre("Ce mot de passe sera demandé à chaque ouverture. Toutes vos données (achats, factures, photos, "
-                    "documents, sauvegardes) seront chiffrées sur le disque : sans lui, elles sont illisibles.",
+            _centre(tr("Protéger l'appli par un mot de passe"), "prixFiche"),
+            _centre(tr("Ce mot de passe sera demandé à chaque ouverture. Toutes vos données (achats, factures, photos, "
+                    "documents, sauvegardes) seront chiffrées sur le disque : sans lui, elles sont illisibles."),
                     "discret"),
             self.nouveau, etiquette(CONSEILS, "petit", retour_ligne=True)]
         if existant:
@@ -212,12 +214,12 @@ class EcranCreation(QStackedWidget):
         # Étape 2 : la clé de secours
         self.cle_secours = CleSecours()
         self.erreur2 = etiquette("", retour_ligne=True)
-        self.b_terminer = bouton("Terminer et chiffrer mes données", self._terminer, principal=True)
+        self.b_terminer = bouton(tr("Terminer et chiffrer mes données"), self._terminer, principal=True)
         self.b_terminer.setEnabled(False)
         self.cle_secours.notee.connect(self.b_terminer.setEnabled)
         self.cle_secours.demande_fichier.connect(self._choisir_fichier)
-        self.addWidget(_Cadre(etiquette("Étape 2 sur 2", "discret"), self.cle_secours, self.erreur2,
-                              rangee(bouton("Retour", lambda: self.setCurrentIndex(0)), None, self.b_terminer)))
+        self.addWidget(_Cadre(etiquette(tr("Étape 2 sur 2"), "discret"), self.cle_secours, self.erreur2,
+                              rangee(bouton(revenir(), lambda: self.setCurrentIndex(0)), None, self.b_terminer)))
 
     def _etape_cle(self) -> None:
         probleme = self.nouveau.erreur()
@@ -233,7 +235,7 @@ class EcranCreation(QStackedWidget):
     def _choisir_fichier(self, defaut: Path) -> None:
         """Où enregistrer la clé : le choix s'affiche dans cet écran, puis on revient à la clé."""
         from .choix_fichier import PanneauChoixFichier
-        panneau = PanneauChoixFichier("Enregistrer la clé de secours", (".txt",), "enregistrer", depart=defaut.parent,
+        panneau = PanneauChoixFichier(tr("Enregistrer la clé de secours"), (".txt",), "enregistrer", depart=defaut.parent,
                                       nom_defaut=defaut.name)
         page = QWidget()
         page.setObjectName("fond")
@@ -255,7 +257,7 @@ class EcranCreation(QStackedWidget):
 
     def _terminer(self) -> None:
         """Écrit la configuration, puis chiffre les données existantes (avec copie, vérification et retour arrière)."""
-        self.erreur2.setText("Chiffrement des données en cours…")
+        self.erreur2.setText(tr("Chiffrement des données en cours…"))
         definir_niveau(self.erreur2, "")
         self.b_terminer.setEnabled(False)
         QGuiApplication.processEvents()
@@ -266,8 +268,9 @@ class EcranCreation(QStackedWidget):
         except migration_securite.MigrationEchouee as exc:
             # Rien n'a changé : les données restent en clair et le mot de passe n'est pas activé.
             securite.chemin_config(self.dossier).unlink(missing_ok=True)
-            self.erreur2.setText(f"Le chiffrement n'a pas pu se faire ({exc}). Rien n'a été modifié : vos données "
-                                 "sont intactes. Vérifiez la place libre sur le disque puis réessayez.")
+            self.erreur2.setText(tr("Le chiffrement n'a pas pu se faire ({0}). Rien n'a été modifié : vos "
+                                    "données sont intactes. Vérifiez la place libre sur le disque puis "
+                                    "réessayez.", exc))
             definir_niveau(self.erreur2, "rouge")
             self.b_terminer.setEnabled(True)
             return
@@ -275,7 +278,7 @@ class EcranCreation(QStackedWidget):
         self.pret.emit(coffre, rapport)
 
     def _progression(self, rang: int, total: int, _nom: str) -> None:
-        self.erreur2.setText(f"Chiffrement des données en cours… {rang} / {total}")
+        self.erreur2.setText(tr("Chiffrement des données en cours… {0} / {1}", rang, total))
         QGuiApplication.processEvents()
 
 
@@ -285,28 +288,28 @@ class PanneauExport(Panneau):
 
     def __init__(self, format_: str):
         super().__init__()
-        self.setWindowTitle("Exporter les dépenses")
+        self.setWindowTitle(tr("Exporter les dépenses"))
         self.setMinimumWidth(560)
         self.format_ = format_
         avertissement = etiquette(
-            "Le fichier exporté n'est PAS protégé par le mot de passe de l'appli : quiconque y a accès peut lire "
-            "vos achats, prix et magasins. Gardez-le pour vous, ou chiffrez-le ci-dessous.", "bandeau",
+            tr("Le fichier exporté n'est PAS protégé par le mot de passe de l'appli : quiconque y a accès peut lire "
+            "vos achats, prix et magasins. Gardez-le pour vous, ou chiffrez-le ci-dessous."), "bandeau",
             retour_ligne=True)
         definir_niveau(avertissement, "orange")
-        self.chiffrer = Interrupteur("Chiffrer l'export avec un mot de passe")
-        self.nouveau = NouveauMotDePasse("Mot de passe de l'export (10 caractères au moins)")
+        self.chiffrer = Interrupteur(tr("Chiffrer l'export avec un mot de passe"))
+        self.nouveau = NouveauMotDePasse(tr("Mot de passe de l'export (10 caractères au moins)"))
         self.nouveau.setVisible(False)
         self.chiffrer.toggled.connect(self.nouveau.setVisible)
-        explication = ("Le classeur sera protégé par Excel lui-même : Excel demandera ce mot de passe à l'ouverture."
+        explication = (tr("Le classeur sera protégé par Excel lui-même : Excel demandera ce mot de passe à l'ouverture.")
                        if format_ == "xlsx" else
-                       "Le CSV sera rangé dans un fichier ZIP protégé (chiffrement AES-256) : il s'ouvre avec 7-Zip, "
-                       "WinRAR ou l'Explorateur de Windows 11 récent, qui demandent le mot de passe.")
+                       tr("Le CSV sera rangé dans un fichier ZIP protégé (chiffrement AES-256) : il s'ouvre avec 7-Zip, "
+                       "WinRAR ou l'Explorateur de Windows 11 récent, qui demandent le mot de passe."))
         self.erreur = etiquette("", retour_ligne=True)
         self.setLayout(colonne(avertissement, self.chiffrer, self.nouveau, etiquette(explication, "petit",
                                                                                       retour_ligne=True),
                                self.erreur, None,
-                               rangee(None, bouton("Annuler", self.reject),
-                                      bouton("Choisir l'emplacement…", self._valider, principal=True)),
+                               rangee(None, bouton(tr("Annuler"), self.reject),
+                                      bouton(tr("Choisir l'emplacement…"), self._valider, principal=True)),
                                espace=14))
         self.layout().setContentsMargins(22, 0, 22, 18)
 
@@ -328,17 +331,17 @@ class PanneauSecretSauvegarde(Panneau):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Sauvegarde chiffrée")
+        self.setWindowTitle(tr("Sauvegarde chiffrée"))
         self.setMinimumWidth(520)
-        self.secret = champ_mot_de_passe("Mot de passe ou clé de secours")
+        self.secret = champ_mot_de_passe(tr("Mot de passe ou clé de secours"))
         self.secret.returnPressed.connect(self._valider)
         self.erreur = etiquette("", retour_ligne=True)
         self.setLayout(colonne(
-            etiquette("Cette sauvegarde est chiffrée. Entrez le mot de passe de l'appli au moment où elle a été faite, "
+            etiquette(tr("Cette sauvegarde est chiffrée. Entrez le mot de passe de l'appli au moment où elle a été faite, "
                       "ou la clé de secours de cette époque. Après la restauration, votre mot de passe ACTUEL reste "
-                      "celui qui ouvre l'appli.", "discret", retour_ligne=True),
+                      "celui qui ouvre l'appli."), "discret", retour_ligne=True),
             rangee(self.secret, case_afficher(self.secret)), self.erreur, None,
-            rangee(None, bouton("Annuler", self.reject), bouton("Continuer", self._valider, principal=True)),
+            rangee(None, bouton(tr("Annuler"), self.reject), bouton(tr("Continuer"), self._valider, principal=True)),
             espace=14))
         self.layout().setContentsMargins(22, 0, 22, 18)
 
@@ -356,30 +359,30 @@ class EcranVerrou(QStackedWidget):
     def __init__(self, dossier: Path | None = None):
         super().__init__()
         self.dossier = Path(dossier or chemins.dossier_donnees())
-        self.mdp = champ_mot_de_passe("Mot de passe")
+        self.mdp = champ_mot_de_passe(tr("Mot de passe"))
         self.mdp.returnPressed.connect(self._essayer)
         self.etat = etiquette("", retour_ligne=True)
-        self.b_ouvrir = bouton("Déverrouiller", self._essayer, principal=True)
+        self.b_ouvrir = bouton(tr("Déverrouiller"), self._essayer, principal=True)
         self.addWidget(_Cadre(
-            _centre(f"{NOM_APPLI} est verrouillée", "prixFiche"),
-            _centre("Entrez votre mot de passe pour afficher vos données.", "discret"),
+            _centre(tr("{0} est verrouillée", NOM_APPLI), "prixFiche"),
+            _centre(tr("Entrez votre mot de passe pour afficher vos données."), "discret"),
             rangee(self.mdp, case_afficher(self.mdp)), self.etat,
             rangee(None, self.b_ouvrir, None),
-            rangee(None, bouton("Mot de passe oublié ? Utiliser la clé de secours", lambda: self._mode(1), lien=True),
+            rangee(None, bouton(tr("Mot de passe oublié ? Utiliser la clé de secours"), lambda: self._mode(1), lien=True),
                    None)))
 
         self.secours = QLineEdit()
         self.secours.setPlaceholderText("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX")
-        self.nouveau = NouveauMotDePasse("Nouveau mot de passe (10 caractères au moins)")
+        self.nouveau = NouveauMotDePasse(tr("Nouveau mot de passe (10 caractères au moins)"))
         self.etat_secours = etiquette("", retour_ligne=True)
-        self.b_secours = bouton("Choisir ce nouveau mot de passe", self._essayer_secours, principal=True)
+        self.b_secours = bouton(tr("Choisir ce nouveau mot de passe"), self._essayer_secours, principal=True)
         self.addWidget(_Cadre(
-            _centre("Clé de secours", "prixFiche"),
-            etiquette("Entrez la clé de secours notée lors de la création du mot de passe (les tirets et les "
+            _centre(tr("Clé de secours"), "prixFiche"),
+            etiquette(tr("Entrez la clé de secours notée lors de la création du mot de passe (les tirets et les "
                       "majuscules n'ont pas d'importance), puis choisissez un nouveau mot de passe. Vos données ne "
-                      "changent pas.", "discret", retour_ligne=True),
+                      "changent pas."), "discret", retour_ligne=True),
             self.secours, self.nouveau, etiquette(AVERTISSEMENT, "petit", retour_ligne=True), self.etat_secours,
-            rangee(bouton("Retour", lambda: self._mode(0)), None, self.b_secours)))
+            rangee(bouton(revenir(), lambda: self._mode(0)), None, self.b_secours)))
 
         self._attente_fin = 0.0
         self.minuterie = QTimer(self)
@@ -403,7 +406,7 @@ class EcranVerrou(QStackedWidget):
         except (OSError, ValueError):
             attente = 0
         if attente:
-            self._attendre(attente, "Trop d'essais.")
+            self._attendre(attente, tr("Trop d'essais."))
 
     def _attendre(self, secondes: int, raison: str) -> None:
         self._raison = raison
@@ -417,7 +420,7 @@ class EcranVerrou(QStackedWidget):
         for b in (self.b_ouvrir, self.b_secours):
             b.setEnabled(not bloque)
         if bloque:
-            texte = f"{self._raison} Nouvel essai possible dans {reste} s."
+            texte = tr("{0} Nouvel essai possible dans {1} s.", self._raison, reste)
             for etiq in (self.etat, self.etat_secours):
                 etiq.setText(texte)
                 definir_niveau(etiq, "rouge")
@@ -425,25 +428,25 @@ class EcranVerrou(QStackedWidget):
             self.minuterie.stop()
             for etiq in (self.etat, self.etat_secours):
                 if etiq.text().startswith(self._raison):
-                    etiq.setText("Vous pouvez réessayer.")
+                    etiq.setText(tr("Vous pouvez réessayer."))
                     definir_niveau(etiq, "")
 
     def _echec(self, exc: Exception, etiq) -> None:
         if isinstance(exc, (securite.MotDePasseIncorrect, securite.TropDEssais)) and exc.attente:
-            self._attendre(exc.attente, "Incorrect." if isinstance(exc, securite.MotDePasseIncorrect) else
-                           "Trop d'essais.")
+            self._attendre(exc.attente, tr("Incorrect.") if isinstance(exc, securite.MotDePasseIncorrect) else
+                           tr("Trop d'essais."))
         elif isinstance(exc, securite.MotDePasseIncorrect):
-            etiq.setText("Incorrect. Vérifiez les majuscules et la langue du clavier.")
+            etiq.setText(tr("Incorrect. Vérifiez les majuscules et la langue du clavier."))
             definir_niveau(etiq, "rouge")
         else:
-            etiq.setText(f"Le fichier de sécurité est illisible ({type(exc).__name__}). Vos données ne sont pas "
-                         "modifiées.")
+            etiq.setText(tr("Le fichier de sécurité est illisible ({0}). Vos données ne sont pas modifiées.",
+                            type(exc).__name__))
             definir_niveau(etiq, "rouge")
 
     def _essayer(self) -> None:
         if not self.b_ouvrir.isEnabled() or not self.mdp.text():
             return
-        self.etat.setText("Vérification…")
+        self.etat.setText(tr("Vérification…"))
         definir_niveau(self.etat, "")
         QGuiApplication.processEvents()
         try:

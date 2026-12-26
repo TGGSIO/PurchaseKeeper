@@ -26,8 +26,9 @@ from itertools import combinations, product
 from ..outils import euro, sans_accents, trouver_dates
 from .decoupage import Article, Document
 from .extraction import Extraction, _montants, _paiement, normaliser
+from ..langues import tr
 
-LIBELLE = "Justificatif d'achat (pas une facture TVA)"
+LIBELLE = tr("Justificatif d'achat (pas une facture TVA)")
 SITES = {"AliExpress": "fr.aliexpress.com", "Temu": "www.temu.com", "Shein": "fr.shein.com", "Wish": "www.wish.com",
          "Joom": "www.joom.com"}
 
@@ -99,8 +100,8 @@ class Resume:
         return abs(somme + (self.port or 0) - (self.rabais or 0) - self.total) <= 0.05
 
     def manques(self) -> list[str]:
-        noms = {"numero": "numéro de commande", "date_commande": "date de commande", "vendeur": "vendeur",
-                "articles": "article(s)", "total": "total payé"}
+        noms = {"numero": tr("numéro de commande"), "date_commande": tr("date de commande"), "vendeur": "vendeur",
+                "articles": "article(s)", "total": tr("total payé")}
         return [texte for cle, texte in noms.items() if not getattr(self, cle)]
 
 
@@ -382,12 +383,12 @@ def dater(doc: Document) -> None:
 # --- Montants mal lus : relectures, chiffres confondus, rabais déduit ------------------------
 
 CHAMPS = ("sous_total", "rabais", "port", "total", "article")
-NOMS_CHAMPS = {"sous_total": "Sous-total", "rabais": "Rabais", "port": "Frais de port", "total": "Total payé",
-               "article": "Prix de l'article"}
-ORIGINES = {"zoom": "relecture agrandie de la capture", "ia": "lecture de l'image par l'IA",
-            "chiffres": "chiffre souvent confondu à la lecture : 1/7, 3/8, 5/6, 0/8, 0/9 ou 0/2",
-            "port": "port de quelques centimes, souvent affiché sans être compté dans le total payé",
-            "deduit": "déduit du sous-total et du total payé"}
+NOMS_CHAMPS = {"sous_total": tr("Sous-total"), "rabais": tr("Rabais"), "port": tr("Frais de port"), "total": tr("Total payé"),
+               "article": tr("Prix de l'article")}
+ORIGINES = {"zoom": tr("relecture agrandie de la capture"), "ia": tr("lecture de l'image par l'IA"),
+            "chiffres": tr("chiffre souvent confondu à la lecture : 1/7, 3/8, 5/6, 0/8, 0/9 ou 0/2"),
+            "port": tr("port de quelques centimes, souvent affiché sans être compté dans le total payé"),
+            "deduit": tr("déduit du sous-total et du total payé")}
 # 0/9 et 0/2 en plus : vus sur de vraies captures AliExpress (« 68,39 € » lu « 68,30 € », port « 0,02 € »).
 _CONFUSIONS = {"1": "7", "7": "1", "3": "8", "8": "30", "5": "6", "6": "5", "0": "892", "9": "0", "2": "0"}
 PORT_SUSPECT = 0.10        # un port de quelques centimes est suspect : il est relu et essayé à 0,00 € en premier
@@ -522,14 +523,14 @@ def reconcilier(doc: Document, relectures: list[tuple[dict, str]] | None = None)
 
 def note_possibles(possibles: list[dict]) -> str:
     """« Plusieurs corrections possibles : port 0,00 € ou rabais 12,34 € »."""
-    textes = [" et ".join(f"{NOMS_CHAMPS.get(c, c).lower()} {euro(x)}" for c, x in s.items()) for s in possibles[:4]]
-    return "Plusieurs corrections possibles (" + " ou ".join(textes) + ") : choisissez la bonne en modifiant le montant"
+    textes = [tr(" et ").join(f"{NOMS_CHAMPS.get(c, c).lower()} {euro(x)}" for c, x in s.items()) for s in possibles[:4]]
+    return tr("Plusieurs corrections possibles (") + tr(" ou ").join(textes) + tr(") : choisissez la bonne en modifiant le montant")
 
 
 def note_corrections(corrections: dict) -> str:
     morceaux = []
     for champ, (lu, retenu, origine) in corrections.items():
-        avant = f"lu {euro(lu)}" if lu is not None else "non lu"
-        morceaux.append(f"{NOMS_CHAMPS.get(champ, champ)} corrigé automatiquement : {avant}, retenu {euro(retenu)} "
-                        f"({ORIGINES.get(origine, origine)})")
-    return " ; ".join(morceaux) + (" — à confirmer" if morceaux else "")
+        avant = tr("lu {0}", euro(lu)) if lu is not None else tr("non lu")
+        morceaux.append(tr("{0} corrigé automatiquement : {1}, retenu {2} ({3})", NOMS_CHAMPS.get(champ, champ),
+                           avant, euro(retenu), ORIGINES.get(origine, origine)))
+    return " ; ".join(morceaux) + (tr(" — à confirmer") if morceaux else "")

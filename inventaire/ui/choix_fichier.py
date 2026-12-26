@@ -18,21 +18,22 @@ from .composants import bouton, colonne, etiquette, executer, rangee
 from . import theme
 from .controles import image_icone
 from .hote import Panneau
+from ..langues import tr
 
 
 def _raccourcis() -> list[tuple[str, Path]]:
     """Dossiers courants proposés à gauche : Bureau, Documents, Téléchargements, Images, et les disques."""
     lieux = []
-    for libelle, emplacement in (("Bureau", QStandardPaths.StandardLocation.DesktopLocation),
-                                 ("Documents", QStandardPaths.StandardLocation.DocumentsLocation),
-                                 ("Téléchargements", QStandardPaths.StandardLocation.DownloadLocation),
-                                 ("Images", QStandardPaths.StandardLocation.PicturesLocation)):
+    for libelle, emplacement in ((tr("Bureau"), QStandardPaths.StandardLocation.DesktopLocation),
+                                 (tr("Documents"), QStandardPaths.StandardLocation.DocumentsLocation),
+                                 (tr("Téléchargements"), QStandardPaths.StandardLocation.DownloadLocation),
+                                 (tr("Images"), QStandardPaths.StandardLocation.PicturesLocation)):
         chemin = QStandardPaths.writableLocation(emplacement)
         if chemin and Path(chemin).is_dir():
             lieux.append((libelle, Path(chemin)))
     for disque in QDir.drives():
         chemin = Path(disque.absoluteFilePath())
-        lieux.append((f"Disque {str(chemin)[:2]}", chemin))
+        lieux.append((tr("Disque {0}", str(chemin)[:2]), chemin))
     return lieux
 
 
@@ -58,7 +59,7 @@ class IconesFichiers(QAbstractFileIconProvider):
 class ModeleFichiers(QFileSystemModel):
     """Le contenu d'un dossier, avec les en-têtes en français."""
 
-    ENTETES = ("Nom", "Taille", "Type", "Modifié le")
+    ENTETES = (tr("Nom"), tr("Taille"), tr("Type"), tr("Modifié le"))
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):          # noqa: N802
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole and section < 4:
@@ -114,19 +115,19 @@ class PanneauChoixFichier(Panneau):
         self.lieux.currentRowChanged.connect(lambda i: self.aller(self._lieux[i][1]) if i >= 0 else None)
 
         self.nom = QLineEdit(nom_defaut)
-        self.nom.setPlaceholderText("Nom du fichier")
+        self.nom.setPlaceholderText(tr("Nom du fichier"))
         self.nom.setVisible(mode == "enregistrer")
         self.dossier_actuel = etiquette("", "discret")
-        self.b_parent = bouton("Dossier parent", self._parent, aide="Remonter d'un dossier")
+        self.b_parent = bouton(tr("Dossier parent"), self._parent, aide=tr("Remonter d'un dossier"))
         self.erreur = etiquette("", "petit", niveau="rouge", retour_ligne=True)
-        texte_ok = {"ouvrir": "Choisir", "enregistrer": "Enregistrer ici", "dossier": "Choisir ce dossier"}[mode]
+        texte_ok = {"ouvrir": tr("Choisir"), "enregistrer": tr("Enregistrer ici"), "dossier": tr("Choisir ce dossier")}[mode]
         self.b_ok = bouton(texte_ok, self._valider, principal=True)
-        aide = {"ouvrir": "Double-clic sur un dossier pour l'ouvrir, sur un fichier pour le choisir"
-                          + (" (Ctrl + clic pour en choisir plusieurs)" if plusieurs else ""),
-                "enregistrer": "Ouvrez le dossier où enregistrer (double-clic), puis donnez le nom du fichier",
-                "dossier": "Ouvrez le dossier voulu (double-clic), puis « Choisir ce dossier »"}[mode]
+        aide = {"ouvrir": tr("Double-clic sur un dossier pour l'ouvrir, sur un fichier pour le choisir")
+                          + (tr(" (Ctrl + clic pour en choisir plusieurs)") if plusieurs else ""),
+                "enregistrer": tr("Ouvrez le dossier où enregistrer (double-clic), puis donnez le nom du fichier"),
+                "dossier": tr("Ouvrez le dossier voulu (double-clic), puis « Choisir ce dossier »")}[mode]
         if self.extensions and "*" not in self.extensions and mode != "dossier":
-            aide += ". Fichiers affichés : " + ", ".join(self.extensions) + "."
+            aide += tr(". Fichiers affichés : ") + ", ".join(self.extensions) + "."
         self.dossier_actuel.setWordWrap(True)
         chemin = rangee(self.b_parent, self.dossier_actuel, espace=10)
         chemin.setStretch(1, 1)
@@ -135,11 +136,11 @@ class PanneauChoixFichier(Panneau):
             chemin,
             rangee(self.lieux, self.arbre, espace=10),
             self.nom, self.erreur,
-            rangee(None, bouton("Annuler", self.reject), self.b_ok),
+            rangee(None, bouton(tr("Annuler"), self.reject), self.b_ok),
             espace=12))
         self.layout().setContentsMargins(22, 0, 22, 18)
         self.layout().setStretch(2, 1)
-        self.aller(depart if depart and depart.exists() else Path.home() / "Documents")
+        self.aller(depart if depart and depart.exists() else Path.home() / tr("Documents"))
 
     # --- navigation -------------------------------------------------------------------------
 
@@ -191,7 +192,7 @@ class PanneauChoixFichier(Panneau):
             choisis = [self._chemin(i) for i in self.arbre.selectionModel().selectedRows(0)]
             choisis = [c for c in choisis if c is not None and self._acceptable(c)]
             if not choisis:
-                self.erreur.setText("Choisissez un fichier dans la liste (double-clic sur un dossier pour l'ouvrir).")
+                self.erreur.setText(tr("Choisissez un fichier dans la liste (double-clic sur un dossier pour l'ouvrir)."))
                 return
             self.choix = choisis if self.plusieurs else choisis[:1]
         elif self.usage == "dossier":
@@ -200,7 +201,7 @@ class PanneauChoixFichier(Panneau):
         else:
             nom = self.nom.text().strip()
             if not nom:
-                self.erreur.setText("Donnez un nom au fichier.")
+                self.erreur.setText(tr("Donnez un nom au fichier."))
                 return
             cible = self._dossier / nom
             if self.extensions and "*" not in self.extensions and cible.suffix.lower() not in self.extensions:

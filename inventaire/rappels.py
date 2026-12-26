@@ -8,9 +8,10 @@ from datetime import date, datetime, timedelta
 from . import achats, regles
 from .base import ETATS_POSSEDES, Base
 from .outils import en_date, euro
+from .langues import tr
 
 REPORTS = {"1 h": timedelta(hours=1), "Demain": timedelta(days=1), "1 semaine": timedelta(days=7)}
-TYPES_LIEN = {"": "Aucun", "achat": "Un achat", "garantie": "Une garantie", "document": "Un document (facture)"}
+TYPES_LIEN = {"": tr("Aucun"), "achat": tr("Un achat"), "garantie": tr("Une garantie"), "document": tr("Un document (facture)")}
 
 _FORMAT = "%Y-%m-%d %H:%M"
 
@@ -77,13 +78,13 @@ def libelle_lien(db: Base, rappel) -> str:
         achat = db.lire("achats", rappel["lie_id"])
         if achat is None:
             return ""
-        prefixe = "Garantie de" if rappel["lie_type"] == "garantie" else "Achat :"
+        prefixe = tr("Garantie de") if rappel["lie_type"] == "garantie" else tr("Achat :")
         return f"{prefixe} {achat['nom']}"
     facture = db.un("SELECT f.*, m.nom AS magasin FROM factures f LEFT JOIN magasins m ON m.id = f.magasin_id "
                     "WHERE f.id = ?", (rappel["lie_id"],))
     if facture is None:
         return ""
-    return f"Facture {facture['magasin'] or ''} {facture['numero_facture'] or ''}".strip()
+    return tr("Facture {0} {1}", facture['magasin'] or '', facture['numero_facture'] or '').strip()
 
 
 # --- Abonnements --------------------------------------------------------------------------
@@ -130,8 +131,8 @@ class Evenement:
 
 
 TYPES_EVENEMENT = {
-    "retour": "Fin de retour", "garantie": "Fin de garantie", "colis": "Colis",
-    "abonnement": "Abonnement", "rappel": "Rappel", "pret": "Objet prêté",
+    "retour": tr("Fin de retour"), "garantie": tr("Fin de garantie"), "colis": tr("Colis"),
+    "abonnement": tr("Abonnement"), "rappel": tr("Rappel"), "pret": tr("Objet prêté"),
 }
 
 
@@ -142,24 +143,24 @@ def evenements(db: Base, debut: date, fin: date) -> list[Evenement]:
     for a in db.tous(f"SELECT * FROM achats WHERE etat IN ({marques})", ETATS_POSSEDES):
         retour = achats.retour(a)
         if retour.fin and debut <= retour.fin <= fin and a["retour_statut"] in ("", "a_renvoyer"):
-            resultat.append(Evenement(retour.fin, "retour", f"Fin du délai de retour : {a['nom']}", court=a["nom"]))
+            resultat.append(Evenement(retour.fin, "retour", tr("Fin du délai de retour : {0}", a['nom']), court=a["nom"]))
         garantie = achats.garantie(a)
         if garantie.fin and debut <= garantie.fin <= fin:
-            resultat.append(Evenement(garantie.fin, "garantie", f"Fin de garantie : {a['nom']}", court=a["nom"]))
+            resultat.append(Evenement(garantie.fin, "garantie", tr("Fin de garantie : {0}", a['nom']), court=a["nom"]))
         retour_pret = en_date(a["pret_retour"])
         if a["etat"] == "prêté" and retour_pret and debut <= retour_pret <= fin:
-            a_qui = f" (prêté à {a['pret_a']})" if a["pret_a"] else ""
-            resultat.append(Evenement(retour_pret, "pret", f"Récupérer : {a['nom']}{a_qui}", court=a["nom"]))
+            a_qui = tr(" (prêté à {0})", a['pret_a']) if a["pret_a"] else ""
+            resultat.append(Evenement(retour_pret, "pret", tr("Récupérer : {0}{1}", a['nom'], a_qui), court=a["nom"]))
     for c in db.tous("SELECT * FROM colis WHERE simulation = 0"):
         nom = c["nom"] or c["numero_suivi"]
         if c["statut"] == "delivered":
             jour = en_date((c["statut_date"] or "")[:10])
             if jour and debut <= jour <= fin:
-                resultat.append(Evenement(jour, "colis", f"Colis livré : {nom}", court=nom))
+                resultat.append(Evenement(jour, "colis", tr("Colis livré : {0}", nom), court=nom))
         else:
             prevue = en_date((c["livraison_prevue"] or "")[:10])
             if prevue and debut <= prevue <= fin:
-                resultat.append(Evenement(prevue, "colis", f"Livraison prévue : {nom}", court=nom))
+                resultat.append(Evenement(prevue, "colis", tr("Livraison prévue : {0}", nom), court=nom))
     for a in db.tous("SELECT * FROM abonnements WHERE prochaine_date IS NOT NULL AND prochaine_date != ''"):
         depart = en_date(a["prochaine_date"])
         if depart is None:
@@ -168,7 +169,7 @@ def evenements(db: Base, debut: date, fin: date) -> list[Evenement]:
         for jour in regles.occurrences(depart, a["frequence"], debut, fin, limite):
             resultat.append(Evenement(jour, "abonnement", f"{a['nom']} : {euro(a['montant'])}"))
         if limite and debut <= limite <= fin:
-            resultat.append(Evenement(limite, "abonnement", f"Résiliation de {a['nom']}"))
+            resultat.append(Evenement(limite, "abonnement", tr("Résiliation de {0}", a['nom'])))
     for r in db.tous("SELECT * FROM rappels WHERE fait = 0"):
         depart = en_date(r["date"])
         if depart is None:
