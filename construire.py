@@ -35,6 +35,32 @@ BACKUPS_GARDES = 6
 # n'y est pas mis, pour qu'elle s'ouvre plus vite.
 INUTILES = ("opengl32sw.dll", "qdirect2d.dll", "qminimal.dll", "qtuiotouchplugin.dll", "Qt6Pdf.dll", "qpdf.dll")
 
+# Bibliothèques rangées dans le .exe et sorties seulement après l'ouverture (voir inventaire/reserve.py).
+RESERVE = ("tesserocr/", "tesserocr.libs/", "pymupdf/")
+RECETTE = '''
+def _reserve(a):
+    """Chaque fichier devient un module Python qui ne contient que ses octets : le .exe ne le décompresse pas."""
+    from PyInstaller.config import CONF
+    codes = CONF["code_cache"][id(a.pure)]
+    def ranger(nom, contenu, source):
+        modele = compile("CONTENU = 'ici'", nom, "exec")
+        assert "ici" in modele.co_consts
+        codes[nom] = modele.replace(co_consts=tuple(contenu if c == "ici" else c for c in modele.co_consts))
+        a.pure.append((nom, source, "PYMODULE"))
+    gardes, ranges = [], []
+    for b in a.binaries:
+        (ranges if b[0].replace(chr(92), "/").startswith(@RESERVE@) else gardes).append(b)
+    assert ranges, "réserve vide"
+    a.binaries = gardes
+    ranger("_reserve", tuple(b[0].replace(chr(92), "/") for b in ranges), ranges[0][1])
+    for numero, b in enumerate(ranges):
+        with open(b[1], "rb") as f:
+            ranger(f"_reserve_{numero}", f.read(), b[1])
+
+
+_reserve(a)
+'''
+
 sys.path.insert(0, str(RACINE))
 from inventaire import VERSION  # noqa: E402
 
@@ -78,7 +104,8 @@ def compiler() -> Path:
         texte = recette.read_text(encoding="utf-8")
         assert texte.count("pyz = PYZ(") == 1
         recette.write_text(texte.replace("pyz = PYZ(", f"a.binaries = [b for b in a.binaries if b[0].replace(chr(92), "
-                                         f"'/').rsplit('/', 1)[-1] not in {INUTILES!r}]\npyz = PYZ("), encoding="utf-8")
+                                         f"'/').rsplit('/', 1)[-1] not in {INUTILES!r}]\n"
+                                         + RECETTE.replace("@RESERVE@", repr(RESERVE)) + "pyz = PYZ("), encoding="utf-8")
     commande = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", str(PROVISOIRE),
                 "--workpath", str(RACINE / "build" / "travail"), str(recette)]
     if subprocess.run(commande, cwd=RACINE).returncode != 0:

@@ -117,7 +117,8 @@ class DialogueAchat(Panneau):
                               espace=28))
         haut.layout().setStretch(1, 1)
         haut.layout().setContentsMargins(22, 0, 22, 4)
-        haut.setVisible(bool(self.achat_id))
+        if not self.achat_id:              # (montrer un élément pas encore placé ouvrirait une petite fenêtre)
+            haut.hide()
         return haut
 
     def _actions(self):
@@ -125,11 +126,18 @@ class DialogueAchat(Panneau):
         self.b_supprimer = bouton(tr("Supprimer"), self._supprimer, danger=True,
                                   aide=tr("Supprime l'achat ; « Annuler » reste possible quelques secondes"))
         self.b_dupliquer = bouton(tr("Dupliquer"), self._dupliquer, aide=tr("Crée une copie de l'achat, à modifier ensuite"))
-        self.b_panne = bouton(tr("Si ça tombe en panne"), lambda: executer(DialoguePanne(self, self.ctx, self.achat_id)),
+        self.b_panne = bouton(tr("Si ça tombe en panne"), self._panne,
                               aide=tr("Facture, numéro de série, garantie restante et message SAV prêt à copier"))
         for b in (self.b_supprimer, self.b_dupliquer, self.b_panne):
             b.setProperty("fiche", True)
         return self.b_supprimer, self.b_dupliquer, self.b_panne
+
+    def _panne(self) -> None:
+        executer(DialoguePanne(self, self.ctx, self.achat_id))
+        achat = self.db.lire("achats", self.achat_id)
+        if achat is not None and achat["etat"] and self.etat.valeur() == self._initiales["etat"] != achat["etat"]:
+            self.etat.definir(achat["etat"])                   # un dossier SAV vient d'être ouvert : « En panne »
+            self._initiales["etat"] = achat["etat"]
 
     def change(self) -> bool:
         """Vrai si la fiche contient une saisie qui n'est pas encore enregistrée."""
@@ -229,7 +237,8 @@ class DialogueAchat(Panneau):
         self.b_confirmer_reception = bouton(tr("Confirmer"), self._confirmer_reception, court=True,
                                             aide=tr("La date est la bonne : elle n'est plus marquée « à confirmer »"))
         for w in (self.note_reception, self.b_confirmer_reception):
-            w.setVisible(self.reception_a_confirmer)
+            if not self.reception_a_confirmer:
+                w.hide()
         self.date_reception.changee.connect(self._confirmer_reception)       # une date saisie à la main est sûre
         grille.addRow(tr("Date de réception"), rangee(self.note_reception, self.b_confirmer_reception, self.date_reception))
         commande = Groupe(tr("Achat"))
@@ -489,21 +498,23 @@ class DialogueAchat(Panneau):
         self.liste_photos.addItem(item)
 
     def _ajouter_photos(self, fichiers: list[Path]) -> None:
-        for fichier in fichiers:
-            if self.achat_id:
-                achats.ajouter_photo(self.db, self.achat_id, Path(fichier))
-            else:
-                self._photos_en_attente.append(Path(fichier))   # copiées à l'enregistrement
+        with self.db.ensemble():
+            for fichier in fichiers:
+                if self.achat_id:
+                    achats.ajouter_photo(self.db, self.achat_id, Path(fichier))
+                else:
+                    self._photos_en_attente.append(Path(fichier))   # copiées à l'enregistrement
         self._charger_fichiers()
         message(f"{pluriel(len(fichiers), 'photo ajoutée', 'photos ajoutées')}"
                 + ("" if self.achat_id else tr(" : copie dans l'appli à l'enregistrement de l'achat")) + ".", "ok")
 
     def _ajouter_factures(self, fichiers: list[Path]) -> None:
-        for fichier in fichiers:
-            if self.achat_id:
-                enregistrement.joindre_fichier(self.db, self.achat_id, Path(fichier))
-            else:
-                self._factures_en_attente.append(Path(fichier))
+        with self.db.ensemble():
+            for fichier in fichiers:
+                if self.achat_id:
+                    enregistrement.joindre_fichier(self.db, self.achat_id, Path(fichier))
+                else:
+                    self._factures_en_attente.append(Path(fichier))
         self._charger_fichiers()
         message(f"{pluriel(len(fichiers), 'facture ajoutée', 'factures ajoutées')}"
                 + ("" if self.achat_id else tr(" : copie dans l'appli à l'enregistrement de l'achat")) + ".", "ok")
@@ -617,14 +628,20 @@ class DialogueAchat(Panneau):
             donnees["magasin_id"] = self.db.id_magasin(donnees["magasin_id"])
         # Prêt, prix réel de revente, état de l'objet et projets ne sont plus dans la fiche : ils ne sont pas
         # envoyés ici, donc les valeurs déjà enregistrées restent telles quelles dans la base.
-        self.achat_id = achats.enregistrer(self.db, donnees, self.achat_id)
-        for chemin in self._photos_en_attente:
-            achats.ajouter_photo(self.db, self.achat_id, chemin)
-        for chemin in self._factures_en_attente:           # copiées dans le dossier de l'appli et liées
-            enregistrement.joindre_fichier(self.db, self.achat_id, chemin)
-        for facture_id in self._factures_a_lier:
-            self.db.executer("INSERT OR IGNORE INTO achat_factures (achat_id, facture_id) VALUES (?, ?)",
-                             (self.achat_id, facture_id))
+        if self.achat_id and self.db.lire("achats", self.achat_id) is None:
+            self.achat_id = None                 # supprimé entre-temps depuis la liste : la saisie recrée l'achat
+        elif self.achat_id:                      # seulement ce qui a été changé ici : l'état mis par un dossier SAV ou
+            donnees = {c: v for c, v in donnees.items() if v != self._initiales[c]}     # la marque trouvée par l'IA restent
+        with self.db.ensemble():                 # un fichier illisible : rien n'est enregistré, la fiche reste ouverte
+            achat_id = achats.enregistrer(self.db, donnees, self.achat_id)
+            for chemin in self._photos_en_attente:
+                achats.ajouter_photo(self.db, achat_id, chemin)
+            for chemin in self._factures_en_attente:       # copiées dans le dossier de l'appli et liées
+                enregistrement.joindre_fichier(self.db, achat_id, chemin)
+            for facture_id in self._factures_a_lier:
+                self.db.executer("INSERT OR IGNORE INTO achat_factures (achat_id, facture_id) VALUES (?, ?)",
+                                 (achat_id, facture_id))
+        self.achat_id = achat_id
         self._photos_en_attente, self._factures_en_attente, self._factures_a_lier = [], [], []
         self.ctx.modifie.emit()
         message(tr("Achat « {0} » enregistré.", nom), "ok")
@@ -849,12 +866,17 @@ class DialogueSAV(Panneau):
             self._charger()
 
     def _joindre(self, fichiers: list[Path]) -> None:
-        for fichier in fichiers:
-            sav.ajouter_piece(self.db, self.dossier_id, Path(fichier))
+        with self.db.ensemble():
+            for fichier in fichiers:
+                sav.ajouter_piece(self.db, self.dossier_id, Path(fichier))
         self._charger()
         message(f"{pluriel(len(fichiers), 'pièce jointe ajoutée', 'pièces jointes ajoutées')}.", "ok")
 
     def _enregistrer(self) -> None:
+        if self.dossier_id is not None and self.db.lire("sav_dossiers", self.dossier_id) is None:
+            message(tr("Ce dossier n'existe plus : son achat a été supprimé."), "orange")
+            self.reject()
+            return
         if self.objet.valeur() is None:
             self.message.setText(tr("Choisissez l'objet concerné (ajoutez-le d'abord dans les Achats)."))
             self.message.show()
@@ -862,10 +884,11 @@ class DialogueSAV(Panneau):
         donnees = {"date_panne": self.date_panne.valeur(), "description": self.description.toPlainText().strip(),
                    "date_envoi": self.date_envoi.valeur(), "numero_dossier": self.numero.text().strip(),
                    "statut": self.statut.valeur()}
-        if self.dossier_id is None:
-            self.dossier_id = sav.creer(self.db, self.objet.valeur(), donnees["date_panne"], donnees["description"])
-            self.db.modifier("achats", self.objet.valeur(), {"etat": "en panne"})
-        sav.modifier(self.db, self.dossier_id, donnees)
+        with self.db.ensemble():
+            if self.dossier_id is None:
+                self.dossier_id = sav.creer(self.db, self.objet.valeur(), donnees["date_panne"], donnees["description"])
+                self.db.modifier("achats", self.objet.valeur(), {"etat": "en panne"})
+            sav.modifier(self.db, self.dossier_id, donnees)
         self.ctx.modifie.emit()
         self.accept()
 

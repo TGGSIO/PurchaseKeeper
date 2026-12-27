@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-import os
+import functools
 import shutil
 import sqlite3
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from . import outils, regles
+
+from . import chemins, corbeille, outils, regles
 from .langues import tr
 
 VERSION_SCHEMA = 10
@@ -410,6 +412,7 @@ class Base:
         self.coffre = None
         self.ecriture_differee = None          # rappel fourni par l'appli : regroupe les écritures sur disque
         self._changements_sauves = 0
+        self._ensemble = False                 # une opération « tout ou rien » est en cours
         if ouvrir:
             self.ouvrir(coffre)
 
@@ -444,6 +447,10 @@ class Base:
                 if donnees.startswith(securite.MAGIC):
                     donnees = securite.dechiffrer_base(donnees, coffre)
                 cx.deserialize(donnees)
+            elif any(f.stat().st_size for f in (self.chemin.parent / "sauvegardes").glob("inventaire_*.db")):
+                # Base vide ou disparue alors qu'il y a eu des données : ne pas repartir de zéro par-dessus.
+                cx.close()
+                raise RuntimeError("base vide alors que des sauvegardes existent")
         self.coffre, self._cx = coffre, cx
         self.cx.row_factory = sqlite3.Row
         self.cx.execute("PRAGMA foreign_keys = ON")
@@ -454,17 +461,15 @@ class Base:
 
     def sauver(self, force: bool = False) -> None:
         """Réécrit la base chiffrée sur le disque si elle a changé (atomique : jamais un fichier à moitié écrit)."""
-        if self.coffre is None or self._cx is None:
-            return
+        if self.coffre is None or self._cx is None or self._ensemble:
+            return                             # (jamais une opération à moitié faite sur le disque)
         if not force and self._cx.total_changes == self._changements_sauves:
             return
         from . import securite
         if self._cx.in_transaction:
             self._cx.commit()
         donnees = securite.chiffrer_base(self._cx, self.coffre)
-        provisoire = self.chemin.with_name(self.chemin.name + ".ecriture")
-        provisoire.write_bytes(donnees)
-        os.replace(provisoire, self.chemin)
+        chemins.ecrire_fichier(self.chemin, donnees)
         self._changements_sauves = self._cx.total_changes
 
     def _apres_ecriture(self) -> None:
@@ -482,7 +487,7 @@ class Base:
             self._cx.close()
         self._cx = None
         self.coffre = None
-        outils.lire_date.cache_clear()
+        outils.oublier()
         regles.oublier()
 
     def fermer(self) -> None:
@@ -534,7 +539,32 @@ class Base:
 
     # --- écriture -------------------------------------------------------------------------
 
+    @contextmanager
+    def ensemble(self):
+        """Tout ou rien : si une erreur survient pendant le bloc (disque plein, clé USB retirée...), la base et les
+        fichiers reviennent comme avant. Un bloc dans un autre en fait simplement partie."""
+        if self._ensemble:
+            yield
+            return
+        cx = self.cx
+        with corbeille.operation():
+            if cx.in_transaction:
+                cx.commit()
+            cx.execute("BEGIN")
+            self._ensemble = True
+            try:
+                yield
+                cx.commit()
+            except BaseException:
+                cx.rollback()
+                raise
+            finally:
+                self._ensemble = False
+        self._apres_ecriture()
+
     def executer(self, sql: str, params=()) -> sqlite3.Cursor:
+        if self._ensemble:
+            return self.cx.execute(sql, params)
         with self.cx:
             curseur = self.cx.execute(sql, params)
         self._apres_ecriture()
@@ -611,12 +641,21 @@ class Base:
         return ident
 
 
+def tout_ou_rien(fonction):
+    """Décorateur : la fonction (premier paramètre : la base) est faite en entier, ou pas du tout."""
+    @functools.wraps(fonction)
+    def entiere(db, *args, **options):
+        with db.ensemble():
+            return fonction(db, *args, **options)
+    return entiere
+
+
 def maintenant() -> str:
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def sauvegarde_auto(chemin_base: Path, dossier: Path, garder: int = 14) -> Path | None:
-    """Copie la base dans le dossier des sauvegardes et ne garde que les plus récentes.
+    """Copie la base dans le dossier des sauvegardes et ne garde que les plus récentes (et une par jour).
 
     Appelée à chaque démarrage, avant d'ouvrir la base.
     """
@@ -630,8 +669,14 @@ def sauvegarde_auto(chemin_base: Path, dossier: Path, garder: int = 14) -> Path 
         shutil.copy2(chemin_base, cible)          # base chiffrée : la sauvegarde l'est aussi, telle quelle
     else:
         copier_base(chemin_base, cible)
-    anciennes = sorted(dossier.glob("inventaire_*.db"))
-    for fichier in anciennes[:-garder]:
+    # Les plus récentes, et la dernière de chaque jour : ouvrir l'appli 14 fois le même jour n'efface pas les
+    # sauvegardes des jours d'avant.
+    copies = sorted(dossier.glob("inventaire_*.db"))
+    par_jour = {f.name[11:21]: f for f in copies}
+    gardees = {*copies[-garder:], *list(par_jour.values())[-garder:]}
+    for fichier in copies:
+        if fichier in gardees:
+            continue
         try:
             fichier.unlink()
         except OSError:

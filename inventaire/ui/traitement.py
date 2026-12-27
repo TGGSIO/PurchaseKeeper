@@ -17,7 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QProgressBar
 
-from .. import projets
+from .. import achats, projets
 from ..factures import automatique, commandes, decoupage, lecture, resume_commande
 from ..ia import enrichissement
 from ..ia.client import ollama_installe
@@ -26,6 +26,10 @@ from .controles import Surface
 from .composants import Tableau, bouton, colonne, etiquette, executer, rangee
 from .hote import Panneau, hote, message
 from ..langues import defaire, donnee, majuscule, tr
+
+
+def _raison(exc: Exception) -> str:
+    return str(exc) if isinstance(exc, achats.CopieImpossible) else f"{type(exc).__name__} : {exc}"
 
 
 class BarreTraitement(Surface):
@@ -61,9 +65,31 @@ class TraitementFactures(QObject):
         self._absence_signalee = False
         self._captures: list[tuple] = []           # résumés de commande lus : traités ensemble à la fin du lot
         self._groupes: list[list[tuple]] = []
+        self._en_pause = None                      # suite à reprendre au déverrouillage
+        ctx.verrouillage.connect(self._verrouillee)
+        ctx.deverrouillage.connect(self._reprendre)
 
     def en_cours(self) -> bool:
         return self._en_cours
+
+    # --- verrouillage pendant une lecture ----------------------------------------------------
+
+    def _attendre(self, suite) -> bool:
+        """Appli verrouillée pendant une lecture : la suite attend le mot de passe, aucune facture n'est perdue."""
+        if self.db.ouverte:
+            return False
+        self._en_pause = suite
+        return True
+
+    def _verrouillee(self) -> None:
+        self.barre = None                          # effacée de l'écran avec tout le reste
+
+    def _reprendre(self) -> None:
+        suite, self._en_pause = self._en_pause, None
+        if self._en_cours:
+            self._montrer_barre()
+        if suite is not None:
+            suite()
 
     # --- dépôt ----------------------------------------------------------------------------
 
@@ -111,12 +137,16 @@ class TraitementFactures(QObject):
         self.ctx.en_fond(lambda c=chemin: analyser(c), self._lu, self._echec_lecture)
 
     def _echec_lecture(self, erreur: str) -> None:
+        if self._attendre(lambda: self._echec_lecture(erreur)):
+            return
         chemin = self._a_traiter.pop(0)
         self._resultats.append({"fichier": chemin.name, "statut": "erreur", "resume": tr("lecture impossible : {0}",
                                                                                          erreur)})
         self._suivant()
 
     def _lu(self, analyse: tuple) -> None:
+        if self._attendre(lambda: self._lu(analyse)):
+            return
         chemin, lu, extraction, empreinte = analyse
         self._a_traiter.pop(0)
         if resume_commande.est_resume(lu.texte):
@@ -129,7 +159,7 @@ class TraitementFactures(QObject):
                 return                                      # l'IA relit les totaux ; la suite vient après elle
             self._resultats.append(self.decider(chemin, lu, extraction, empreinte, decoupe))
         except Exception as exc:  # noqa: BLE001 - une facture qui pose problème n'arrête pas les suivantes
-            self._resultats.append({"fichier": chemin.name, "statut": "erreur", "resume": f"{type(exc).__name__} : {exc}"})
+            self._resultats.append({"fichier": chemin.name, "statut": "erreur", "resume": _raison(exc)})
         self._suivant()
 
     # --- résumés de commande (AliExpress…) : plusieurs captures pour une même commande -----------
@@ -142,7 +172,7 @@ class TraitementFactures(QObject):
 
     def _groupe_suivant(self) -> None:
         if not self._groupes:
-            self._fin()
+            self._suivant()                            # d'autres fichiers ont pu arriver pendant ces lectures
             return
         groupe = self._groupes.pop(0)
         # La capture qui porte le numéro de commande devient le justificatif principal ; les autres sont jointes.
@@ -160,6 +190,8 @@ class TraitementFactures(QObject):
                          lambda _erreur: self._lire_par_ia(groupe, regles, []))
 
     def _lire_par_ia(self, groupe: list[tuple], regles, relues: list) -> None:
+        if self._attendre(lambda: self._lire_par_ia(groupe, regles, relues)):
+            return
         noms = ", ".join(tr("« {0} »", c[0].name) for c in groupe)
         ia = self.ctx.ia
         if ia is None or ia.en_cours() or not ia.fonction_active("factures")[0]:
@@ -181,11 +213,13 @@ class TraitementFactures(QObject):
             self._decider_groupe(groupe, regles, None, relues)
 
     def _decider_groupe(self, groupe: list[tuple], regles, resultat_ia, relues: list | None = None) -> None:
+        if self._attendre(lambda: self._decider_groupe(groupe, regles, resultat_ia, relues)):
+            return
         try:
             self._resultats.append(self.decider_justificatif(groupe, regles, resultat_ia, relues))
         except Exception as exc:  # noqa: BLE001 - un groupe qui pose problème n'arrête pas les suivants
             self._resultats.append({"fichier": groupe[0][0].name, "statut": "erreur",
-                                    "resume": f"{type(exc).__name__} : {exc}"})
+                                    "resume": _raison(exc)})
         self._groupe_suivant()
 
     def decider_justificatif(self, groupe: list[tuple], regles, resultat_ia=None, relues: list | None = None) -> dict:
@@ -212,7 +246,8 @@ class TraitementFactures(QObject):
         deja = [e for e in empreintes if self.db.valeur("SELECT id FROM factures WHERE empreinte = ?", (e,))]
         if "doublon" in evaluation.douteux:
             if not deja:                                # nouvelles captures d'une commande déjà là : on complète
-                faits = [commandes.completer_commande(self.db, doc, c[0]) for c in groupe]
+                with self.db.ensemble():
+                    faits = [commandes.completer_commande(self.db, doc, c[0]) for c in groupe]
                 if faits and faits[0]:
                     self.ctx.modifie.emit()
                     return {"fichier": nom, "statut": "complété", "resume": faits[0]}
@@ -304,6 +339,8 @@ class TraitementFactures(QObject):
             return [ia_decoupage.corriger(client, d, client.reglages.corrections) for d in documents]
 
         def continuer(resultats) -> None:
+            if self._attendre(lambda: continuer(resultats)):
+                return
             notes = []
             for i, (corrige, explication) in zip(cibles, resultats or []):
                 if corrige is not None:
@@ -314,7 +351,7 @@ class TraitementFactures(QObject):
                 self._resultats.append(self.decider(chemin, lu, extraction, empreinte, decoupe, notes))
             except Exception as exc:  # noqa: BLE001
                 self._resultats.append({"fichier": chemin.name, "statut": "erreur",
-                                        "resume": f"{type(exc).__name__} : {exc}"})
+                                        "resume": _raison(exc)})
             self._suivant()
 
         return ia.lancer("factures", travail, continuer, lambda texte, _: continuer(None),
@@ -378,7 +415,7 @@ class TraitementFactures(QObject):
 
     def _enrichir_suivant(self) -> None:
         ia = self.ctx.ia
-        if self._enrichissement_en_cours or not self._a_enrichir or ia is None:
+        if self._enrichissement_en_cours or not self._a_enrichir or ia is None or not self.db.ouverte:
             return
         if ia.en_cours():
             QTimer.singleShot(2000, self._enrichir_suivant)        # une autre tâche d'IA tourne : on attend
@@ -407,6 +444,8 @@ class TraitementFactures(QObject):
 
         def fini(resultat) -> None:
             self._enrichissement_en_cours = False
+            if not self.db.ouverte:
+                return
             suggestions, projet = resultat
             modifie = bool(enrichissement.appliquer(self.db, suggestions))
             if projet and self.db.lire("achats", achat_id) is not None:

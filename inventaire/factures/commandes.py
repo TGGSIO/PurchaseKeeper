@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import achats, colis
-from ..base import Base, maintenant
+from ..base import Base, maintenant, tout_ou_rien
 from ..outils import date_fr, euro
 from . import enregistrement
 from .decoupage import Document, correspondance, repartir, signature
@@ -55,6 +55,7 @@ class Resultat:
     avoirs_non_rattaches: list[str] = field(default_factory=list)
     magasin_id: int | None = None
     colis_id: int | None = None
+    colis_cree: bool = False          # faux : ce colis était déjà suivi avant (il survit à une annulation)
 
     @property
     def facture_id(self) -> int | None:
@@ -140,6 +141,7 @@ def _donnees_achat(doc: Document, article, part: float, tva: float | None, comma
     }
 
 
+@tout_ou_rien
 def enregistrer_documents(db: Base, chemin: Path | None, documents: list[Document], commun: Commun,
                           nom_original: str = "", fichier_existant: str | None = None,
                           facture_existante: int | None = None, paires: dict[int, int] | None = None,
@@ -177,7 +179,7 @@ def enregistrer_documents(db: Base, chemin: Path | None, documents: list[Documen
             commande_id = commandes[cle]
 
         valeurs_facture = {
-            "nom_original": nom_original or (chemin.name if chemin else None), "magasin_id": r.magasin_id,
+            "nom_original": nom_original or (achats.nom_d_origine(chemin) if chemin else None), "magasin_id": r.magasin_id,
             "date_facture": e.date.isoformat() if e.date else None, "numero_facture": e.numero_facture.strip(),
             "numero_commande": numero_commande, "total_ttc": e.total, "tva": e.tva,
             "moyen_paiement": commun.moyen_paiement, "numero_suivi": colis.nettoyer_numero(commun.numero_suivi),
@@ -227,6 +229,7 @@ def enregistrer_documents(db: Base, chemin: Path | None, documents: list[Documen
     if commun.suivre_colis and numero and premiers:
         try:
             r.colis_id = colis.ajouter(db, numero, db.lire("achats", premiers[0])["nom"][:60], premiers[0])
+            r.colis_cree = True
         except colis.ColisExistant:
             existant = db.un("SELECT id, achat_id FROM colis WHERE numero_suivi = ?", (numero,))
             r.colis_id = existant["id"]
@@ -242,7 +245,7 @@ def _joindre(db: Base, piece: Path, doc: Document, r: Resultat) -> None:
     tous les achats de la commande, comme un justificatif sans montant (il ne compte pas dans le total)."""
     e = doc.extraction
     ident = db.inserer("factures", {
-        "nom_original": piece.name, "empreinte": enregistrement.empreinte(piece), "magasin_id": r.magasin_id,
+        "nom_original": achats.nom_d_origine(piece), "empreinte": enregistrement.empreinte(piece), "magasin_id": r.magasin_id,
         "date_facture": e.date.isoformat() if e.date else None, "numero_commande": e.numero_commande,
         "commande_id": r.commande_ids[0] if r.commande_ids else None, "nature": "justificatif",
         "cree_le": maintenant()})
@@ -253,6 +256,7 @@ def _joindre(db: Base, piece: Path, doc: Document, r: Resultat) -> None:
     r.facture_ids.append(ident)
 
 
+@tout_ou_rien
 def completer_commande(db: Base, doc: Document, piece: Path) -> str | None:
     """Capture glissée plus tard pour une commande déjà importée (même numéro) : elle est gardée comme pièce
     jointe et complète ce qui manquait (paiement, date de livraison). Rien n'est créé en double. Renvoie ce qui
@@ -350,6 +354,7 @@ def _dependances(db: Base, achat_id: int) -> int:
                      "(SELECT COUNT(*) FROM colis WHERE achat_id = ?)", (achat_id,) * 4, 0)
 
 
+@tout_ou_rien
 def reanalyser(db: Base, facture_id: int, achat_id: int | None, documents: list[Document], commun: Commun) -> int:
     """Remplace le découpage d'une facture déjà importée. Renvoie l'identifiant de la ré-analyse (pour annuler).
 
@@ -366,7 +371,7 @@ def reanalyser(db: Base, facture_id: int, achat_id: int | None, documents: list[
 
     # D'abord par le nom ; ce qui reste est apparié dans l'ordre des prix (le plus cher avec le plus cher).
     restants = list(ids_anciens)
-    articles = [a for d in documents if d.nature == "facture" for a in d.articles]
+    articles = [a for d in documents if d.nature != "avoir" for a in d.articles]
     paires_nom = {id(a): ident for a in articles
                   if (ident := _choisir_ancien(db, restants, a.nom)) is not None}
     non_apparies = sorted((a for a in articles if id(a) not in paires_nom), key=lambda a: -(a.prix or 0))
@@ -406,6 +411,7 @@ def reanalyse_active(db: Base, achat_id: int):
     return None
 
 
+@tout_ou_rien
 def annuler_reanalyse(db: Base, reanalyse_id: int) -> bool:
     """Remet la facture et ses achats exactement comme avant la ré-analyse."""
     r = db.lire("reanalyses", reanalyse_id)
@@ -433,11 +439,13 @@ def annuler_reanalyse(db: Base, reanalyse_id: int) -> bool:
 
 # --- Lecture pour l'affichage --------------------------------------------------------------
 
-def lister(db: Base) -> list[dict]:
-    """Commandes avec leurs factures, avoirs et articles, et le total payé (factures − avoirs)."""
+def lister(db: Base, seulement: int | None = None) -> list[dict]:
+    """Commandes avec leurs factures, avoirs et articles, et le total payé (factures − avoirs).
+    `seulement` : une seule commande, sans lire toutes les autres."""
     resultat = []
     for c in db.tous("SELECT c.*, m.nom AS magasin FROM commandes c LEFT JOIN magasins m ON m.id = c.magasin_id "
-                     "ORDER BY COALESCE(c.date_commande, '') DESC, c.id DESC"):
+                     "WHERE (? IS NULL OR c.id = ?) ORDER BY COALESCE(c.date_commande, '') DESC, c.id DESC",
+                     (seulement, seulement)):
         factures = db.tous("SELECT * FROM factures WHERE commande_id = ? ORDER BY COALESCE(date_facture, ''), id",
                            (c["id"],))
         articles = db.tous("SELECT * FROM achats WHERE commande_id = ? ORDER BY COALESCE(date_reception, ''), id",
@@ -456,4 +464,4 @@ def de_l_achat(db: Base, achat_id: int) -> dict | None:
     achat = db.lire("achats", achat_id)
     if achat is None or not achat["commande_id"]:
         return None
-    return next((c for c in lister(db) if c["commande"]["id"] == achat["commande_id"]), None)
+    return next(iter(lister(db, achat["commande_id"])), None)

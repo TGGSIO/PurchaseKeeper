@@ -20,6 +20,7 @@ from .controles import image_icone
 from .hote import Panneau
 from .. import mac
 from ..langues import tr
+from ..outils import nom_fichier_sur
 
 
 def documents() -> Path:
@@ -127,7 +128,8 @@ class PanneauChoixFichier(Panneau):
 
         self.nom = QLineEdit(nom_defaut)
         self.nom.setPlaceholderText(tr("Nom du fichier"))
-        self.nom.setVisible(mode == "enregistrer")
+        if mode != "enregistrer":
+            self.nom.hide()
         self.dossier_actuel = etiquette("", "discret")
         self.b_parent = bouton(tr("Dossier parent"), self._parent, aide=tr("Remonter d'un dossier"))
         self.erreur = etiquette("", "petit", niveau="rouge", retour_ligne=True)
@@ -207,13 +209,16 @@ class PanneauChoixFichier(Panneau):
                 return
             self.choix = choisis if self.plusieurs else choisis[:1]
         elif self.usage == "dossier":
-            choisi = self._chemin(self.arbre.currentIndex())
+            choisis = [self._chemin(i) for i in self.arbre.selectionModel().selectedRows(0)]
+            choisi = choisis[0] if choisis else None           # rien de choisi : le dossier affiché
             self.choix = [choisi if choisi is not None and choisi.is_dir() else self._dossier]
         else:
             nom = self.nom.text().strip()
             if not nom:
                 self.erreur.setText(tr("Donnez un nom au fichier."))
                 return
+            if not Path(nom).is_absolute():                    # « 10:30 » : Windows en ferait un autre fichier, vide
+                nom = nom_fichier_sur(nom)
             cible = self._dossier / nom
             if self.extensions and "*" not in self.extensions and cible.suffix.lower() not in self.extensions:
                 cible = cible.with_name(cible.name + self.extensions[0])

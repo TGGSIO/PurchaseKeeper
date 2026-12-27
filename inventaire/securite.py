@@ -47,6 +47,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from . import chemins
 from .langues import tr
 
 MAGIC = b"IDE1"
@@ -71,6 +72,10 @@ class TropDEssais(Exception):
 
 class Verrouille(Exception):
     """Un fichier chiffré a été demandé alors que l'appli est verrouillée."""
+
+
+class FichierAbime(OSError):
+    """Fichier chiffré devenu illisible (disque en fin de vie, copie coupée)."""
 
 
 # --- Chiffreur ----------------------------------------------------------------------------
@@ -172,7 +177,10 @@ def lire_octets(chemin: Path | str) -> bytes:
         return donnees
     if _coffre is None:
         raise Verrouille(tr("appli verrouillée : fichier illisible"))
-    return _coffre.chiffreur("fichiers").dechiffrer(donnees)
+    try:
+        return _coffre.chiffreur("fichiers").dechiffrer(donnees)
+    except (InvalidTag, ValueError):
+        raise FichierAbime(Path(chemin).name) from None
 
 
 def ecrire_octets(chemin: Path | str, donnees: bytes) -> None:
@@ -180,9 +188,7 @@ def ecrire_octets(chemin: Path | str, donnees: bytes) -> None:
     chemin = Path(chemin)
     chemin.parent.mkdir(parents=True, exist_ok=True)
     contenu = _coffre.chiffreur("fichiers").chiffrer(donnees) if _coffre is not None else donnees
-    provisoire = chemin.with_name(chemin.name + ".ecriture")
-    provisoire.write_bytes(contenu)
-    os.replace(provisoire, chemin)
+    chemins.ecrire_fichier(chemin, contenu)
 
 
 def copier(source: Path | str, cible: Path | str) -> None:
@@ -209,7 +215,12 @@ def fichier_clair(chemin: Path | str) -> Path:
     if not est_chiffre(chemin):
         return chemin
     cible = dossier_temporaire() / chemin.name
-    cible.write_bytes(lire_octets(chemin))
+    contenu = lire_octets(chemin)
+    try:
+        cible.write_bytes(contenu)
+    except PermissionError:                       # déjà ouvert dans un autre programme, qui le bloque : le même
+        if not cible.is_file():
+            raise
     return cible
 
 
@@ -240,9 +251,7 @@ def lire_config(dossier: Path) -> dict:
 
 def ecrire_config(dossier: Path, config: dict) -> None:
     chemin = chemin_config(dossier)
-    provisoire = chemin.with_name(chemin.name + ".ecriture")
-    provisoire.write_text(json.dumps(config, indent=1), encoding="utf-8")
-    os.replace(provisoire, chemin)
+    chemins.ecrire_fichier(chemin, json.dumps(config, indent=1).encode("utf-8"))
 
 
 def _b64(x: bytes) -> str:
@@ -310,8 +319,16 @@ def attente_restante(config: dict, maintenant: float | None = None) -> int:
     if echecs < 3:
         return 0
     delai = min(300, 2 ** (echecs - 2))
-    reste = int(config.get("dernier_echec", 0) + delai - (maintenant or time.time()))
-    return max(0, reste)
+    ecoule = (maintenant or time.time()) - config.get("dernier_echec", 0)
+    return max(0, int(delai - ecoule)) if ecoule >= 0 else 0      # horloge du PC reculée : pas d'attente sans fin
+
+
+def _noter_echecs(dossier: Path, config: dict, nombre: int) -> None:
+    config["echecs"], config["dernier_echec"] = nombre, time.time() if nombre else 0
+    try:
+        ecrire_config(dossier, config)
+    except OSError:
+        pass                                      # disque plein : le bon mot de passe doit ouvrir quand même
 
 
 def deverrouiller(dossier: Path, mot_de_passe: str) -> Coffre:
@@ -324,13 +341,10 @@ def deverrouiller(dossier: Path, mot_de_passe: str) -> Coffre:
         cle = _ouvrir_enveloppe(_cle_mot_de_passe(mot_de_passe, _d64(config["sel_mot_de_passe"]), config["parametres"]),
                                 config["cle_par_mot_de_passe"], "mdp")
     except InvalidTag:
-        config["echecs"] = int(config.get("echecs", 0)) + 1
-        config["dernier_echec"] = time.time()
-        ecrire_config(dossier, config)
+        _noter_echecs(dossier, config, int(config.get("echecs", 0)) + 1)
         raise MotDePasseIncorrect(attente_restante(config)) from None
     if config.get("echecs"):
-        config["echecs"], config["dernier_echec"] = 0, 0
-        ecrire_config(dossier, config)
+        _noter_echecs(dossier, config, 0)
     return Coffre(cle)
 
 
@@ -343,9 +357,7 @@ def deverrouiller_secours(dossier: Path, cle_secours: str) -> Coffre:
         cle = _ouvrir_enveloppe(_cle_secours(cle_secours, _d64(config["sel_secours"])), config["cle_par_secours"],
                                 "secours")
     except (InvalidTag, ValueError):
-        config["echecs"] = int(config.get("echecs", 0)) + 1
-        config["dernier_echec"] = time.time()
-        ecrire_config(dossier, config)
+        _noter_echecs(dossier, config, int(config.get("echecs", 0)) + 1)
         raise MotDePasseIncorrect(attente_restante(config)) from None
     return Coffre(cle)
 

@@ -216,8 +216,8 @@ class EnTete(QWidget):
         haut = rangee(colonne(etiquette(tr("Accueil"), "titre"), self.resume, espace=4), self.b_achat, self.b_facture,
                       espace=9)
         haut.setStretch(0, 1)
-        for i in (1, 2):
-            haut.setAlignment(haut.itemAt(i).widget(), Qt.AlignmentFlag.AlignBottom)
+        for b in (self.b_achat, self.b_facture):
+            haut.setAlignment(b, Qt.AlignmentFlag.AlignBottom)
         self.setLayout(colonne(haut, self.zone_recherche, espace=18))
 
     def _chercher(self, texte: str) -> None:
@@ -286,6 +286,7 @@ class Fenetre(FenetreSansBarre):
         ctx.fenetre = self
         self._quitter_vraiment = False
         self._change_theme = False
+        theme.preparer(self)
         self.setWindowTitle(NOM_APPLI)
         self.setWindowIcon(icone_appli())
         self.resize(1160, 800)
@@ -310,6 +311,7 @@ class Fenetre(FenetreSansBarre):
             self.afficher_verrou()
         else:
             self.afficher_creation()
+        theme.habiller(self)
 
     def _construire_contenu(self) -> None:
         ctx = self.ctx

@@ -9,6 +9,11 @@ MOIS_COURTS = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "o
 JOURS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
 
 TEXTES = {
+    "Ce dossier n'existe plus : son achat a été supprimé.": "Questa riparazione non esiste più: il suo acquisto è stato eliminato.",
+    "fichier introuvable": "file non trovato",
+    "il n'y a plus de place sur le disque": "non c'è più spazio sul disco",
+    "accès refusé": "accesso negato",
+    "« {0} » n'a pas pu être lu ou copié ({1}). Rien n'a été enregistré.": "«{0}» non può essere letto o copiato ({1}). Non è stato salvato nulla.",
     "mois": "mesi",
     "facultatif": "facoltativo",
     "rabais": "ribasso",
@@ -991,6 +996,9 @@ TEXTES = {
     "corrigé 2 fois par le modèle : vérifiez": "corretto 2 volte dal modello: controlla",
     "n'apparaît pas": "non compare",
     "Une erreur inattendue s'est produite ({0}). L'appli continue de fonctionner ; l'endroit du problème est noté dans {1}.": "Si è verificato un errore imprevisto ({0}). L'app continua a funzionare; il punto del problema è annotato in {1}.",
+    "Le dossier de vos données n'est pas accessible :\n{0}\n\nVos données ne sont pas perdues : branchez le disque, puis rouvrez l'appli.": "La cartella dei tuoi dati non è raggiungibile:\n{0}\n\nI tuoi dati non sono persi: collega il disco, poi riapri l'app.",
+    "Utiliser le dossier habituel": "Usa la cartella predefinita",
+    "Vos derniers changements n'ont pas pu être enregistrés ({0}). Vérifiez qu'il reste de la place sur le disque. L'appli réessaie toute seule.": "Non è stato possibile salvare le ultime modifiche ({0}). Controlla che ci sia ancora spazio sul disco. L'app riprova da sola.",
     "Quitter": "Esci",
     "La base de données ne peut pas être ouverte :\n{0}\n\nDossier : {1}\nUne copie récente se trouve dans le sous-dossier « sauvegardes ».": "Non è possibile aprire il database:\n{0}\n\nCartella: {1}\nUna copia recente si trova nella sottocartella «sauvegardes».",
     "Sauvegarde automatique du jour faite et vérifiée : elle est chiffrée et s'ouvre correctement.": "Copia automatica del giorno fatta e controllata: è cifrata e si apre correttamente.",

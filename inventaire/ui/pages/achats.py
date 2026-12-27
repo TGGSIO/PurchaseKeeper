@@ -6,10 +6,12 @@ projets, « Ajouter au projet », « Compléter les fiches incomplètes » (IA),
 
 from __future__ import annotations
 
+from datetime import date
+
 from PySide6.QtCore import QRect
 
 from ... import achats
-from ...outils import euro, pluriel
+from ...outils import date_fr, euro, pluriel
 from .. import mouvement
 from ..composants import (Cel, ChampChoix, Liste, Page, bouton, carte_liste, cel_date, cel_euro, etiquette, executer,
                           rangee)
@@ -133,16 +135,16 @@ class PageAchats(Page):
         self.annee.definir_choix([(None, tr("Toutes les années"))] + [(a, str(a)) for a in achats.annees(self.db)])
         lignes = achats.lister(self.db, self.recherche.text(), self.categorie.valeur(), self.magasin.valeur(),
                                self.annee.valeur(), None, None, None)
-        contenu = []
+        contenu, jour = [], date.today()
         for a in lignes:
-            garantie = achats.garantie(a)
+            garantie = achats.garantie(a, jour)
             if a["etat"] in ("vendu", "donné"):
                 cellule_garantie = Cel(donnee(a["etat"]), "9999", "gris")
             elif garantie.fin is None:
                 cellule_garantie = Cel(tr("date inconnue"), "9998", "gris")
             else:
-                texte = tr("jusqu'au {0}", f"{garantie.fin:%d/%m/%Y}") if garantie.active else tr("terminée le {0}",
-                                                                                       f"{garantie.fin:%d/%m/%Y}")
+                texte = tr("jusqu'au {0}", date_fr(garantie.fin)) if garantie.active else tr("terminée le {0}",
+                                                                                       date_fr(garantie.fin))
                 niveau = "" if garantie.niveau == "ok" else garantie.niveau     # couleur seulement si à surveiller
                 cellule_garantie = Cel(texte, garantie.fin.isoformat(), niveau, aide=garantie.texte)
             nom = a["nom"] + (tr("  (occasion)") if a["occasion"] else "")

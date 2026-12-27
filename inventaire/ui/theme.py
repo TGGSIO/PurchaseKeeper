@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
+from shiboken6 import isValid
 
 from .. import chemins
 
@@ -33,6 +34,11 @@ SOMBRE = {
 
 couleurs: dict[str, str] = dict(SOMBRE)     # couleurs en cours, lues par tout ce qui est dessiné
 choisi = "sombre"                           # réglage en cours : « clair », « sombre » ou « auto » (suit Windows)
+
+# La feuille de style est portée par la fenêtre, pas par l'appli : posée sur l'appli, Qt recalcule le style de tout
+# ce qu'on assemble à chaque emboîtement (une fiche se fabriquait trois fois plus lentement).
+_feuille = ""
+_fenetre: QWidget | None = None
 
 
 def sombre() -> bool:
@@ -185,7 +191,7 @@ QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 QProgressBar { background: %(remplissage_fort)s; border: none; border-radius: 2px; max-height: 5px;
     min-height: 5px; }
 QProgressBar::chunk { background: %(accent)s; border-radius: 2px; }
-QToolTip { background: %(carte)s; color: %(texte)s; border: 1px solid %(bord)s; padding: 5px 8px; }
+QToolTip { background: %(carte)s; color: %(texte)s; border: 1px solid %(bord)s; padding: 12px 15px; }
 QCheckBox, QRadioButton { background: transparent; color: %(texte)s; spacing: 9px; }
 QRadioButton::indicator { width: 13px; height: 13px; border: 1px solid %(secondaire)s; border-radius: 7px;
     background: transparent; }
@@ -209,15 +215,36 @@ def _schema_windows(appli: QApplication) -> Qt.ColorScheme:
     return appli.styleHints().colorScheme()
 
 
+def _porteur(appli: QApplication):
+    return _fenetre if _fenetre is not None and isValid(_fenetre) else appli
+
+
+def preparer(fenetre: QWidget) -> None:
+    """Au début de la fabrication de la fenêtre : c'est elle qui portera le style (voir « habiller »)."""
+    global _fenetre
+    _fenetre = fenetre
+    if QApplication.instance().styleSheet():
+        QApplication.instance().setStyleSheet("")
+
+
+def habiller(fenetre: QWidget) -> None:
+    """La fenêtre est assemblée : son style est calculé une seule fois."""
+    if _feuille and _fenetre is fenetre:
+        fenetre.setStyleSheet(_feuille)
+
+
 def appliquer(appli: QApplication, nom: str = "sombre") -> None:
     """Applique le thème à toute l'appli : « clair », « sombre » ou « auto » (celui de Windows)."""
-    global choisi
+    global choisi, _feuille
     choisi = nom if nom in ("clair", "auto") else "sombre"
     if choisi == "auto":
         choisies = CLAIR if _schema_windows(appli) == Qt.ColorScheme.Light else SOMBRE
     else:
         choisies = CLAIR if choisi == "clair" else SOMBRE
         appli.styleHints().setColorScheme(Qt.ColorScheme.Light if choisi == "clair" else Qt.ColorScheme.Dark)
+    porteur = _porteur(appli)
+    if couleurs == choisies and _feuille and porteur.styleSheet() == _feuille:
+        return                                       # déjà appliqué (au démarrage, après le mot de passe)
     couleurs.clear()
     couleurs.update(choisies)
     _charger_police()
@@ -239,9 +266,10 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
         palette.setColor(role, QColor(choisies[cle]))
     for role in (QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText, QPalette.ColorRole.WindowText):
         palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(choisies["desactive"]))
-    appli.setStyleSheet("")                          # effacée d'abord : Qt remplace une feuille 5 fois plus lentement
+    _feuille = _STYLE % choisies
+    porteur.setStyleSheet("")                        # effacée d'abord : Qt remplace une feuille 5 fois plus lentement
     appli.setPalette(palette)
-    appli.setStyleSheet(_STYLE % choisies)
+    porteur.setStyleSheet(_feuille)
     for famille in ("QAbstractItemView", "QListView", "QTableView", "QTreeView", "QHeaderView", "QTipLabel",
                     "QMenu") if premiere else ():
         appli.setFont(police(12.5 if famille in ("QHeaderView", "QTipLabel") else 14), famille)

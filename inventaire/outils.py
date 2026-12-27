@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from datetime import date, datetime
@@ -32,6 +33,12 @@ def sans_accents(texte: str) -> str:
     """Minuscules sans accents, pour comparer et chercher."""
     if not texte or texte.isascii():
         return (texte or "").lower()
+    return _sans_accents(texte)
+
+
+@lru_cache(maxsize=16384)
+def _sans_accents(texte: str) -> str:
+    """Les mêmes textes reviennent à chaque lettre tapée dans la recherche : ils ne sont préparés qu'une fois."""
     decompose = unicodedata.normalize("NFKD", texte)
     return "".join(c for c in decompose if not unicodedata.combining(c)).lower()
 
@@ -40,6 +47,7 @@ def euro(montant: float | None, decimales: bool = True) -> str:
     """1234.5 -> « 1 234,50 € », « €1,234.50 » en anglais, « 1.234,50 € » en espagnol, allemand et italien."""
     if montant is None:
         return "—"
+    montant = round(montant, 2 if decimales else 0) + 0.0          # (+ 0.0 : jamais « -0,00 € »)
     texte = f"{montant:,.2f}" if decimales else f"{montant:,.0f}"
     if langues.anglais():
         return "−€" + texte[1:] if texte.startswith("-") else "€" + texte
@@ -51,7 +59,7 @@ def pourcent(valeur: float | None) -> str:
     if valeur is None:
         return "—"
     unite = "%" if langues.langue in ("en", "it") else "\u00a0%"
-    return f"{valeur:+.0f}{unite}".replace("-", "−")
+    return f"{round(valeur, 0) + 0.0:+.0f}{unite}".replace("-", "−")
 
 
 def decimal(valeur: float | None, format_: str = ".2f") -> str:
@@ -70,7 +78,13 @@ def en_date(valeur) -> date | None:
         return valeur.date()
     if isinstance(valeur, date):
         return valeur
-    return lire_date(str(valeur))
+    texte = str(valeur)
+    if len(texte) == 10 and texte[4] == "-":           # date de la base : lue telle quelle, même très ancienne
+        try:
+            return date.fromisoformat(texte)
+        except ValueError:
+            pass
+    return lire_date(texte)
 
 
 def iso(d: date | None) -> str | None:
@@ -143,6 +157,12 @@ def trouver_dates(texte: str) -> list[tuple[int, date]]:
     return uniques
 
 
+def oublier() -> None:
+    """Appli verrouillée : plus aucun texte ni date en mémoire."""
+    lire_date.cache_clear()
+    _sans_accents.cache_clear()
+
+
 @lru_cache(maxsize=8192)
 def lire_date(texte: str) -> date | None:
     dates = trouver_dates(texte or "")
@@ -150,6 +170,9 @@ def lire_date(texte: str) -> date | None:
 
 
 _RE_MONTANT = re.compile(r"-?\d{1,3}(?:[   .,]?\d{3})*(?:[.,]\d{1,2})?")
+
+
+MONTANT_MAXIMUM = 1e12          # au-delà, ce n'est pas un prix (code-barres, touche restée enfoncée)
 
 
 def lire_montant(texte) -> float | None:
@@ -185,6 +208,8 @@ def lire_montant(texte) -> float | None:
         valeur = float(t)
     except ValueError:
         return None
+    if not math.isfinite(valeur) or valeur > MONTANT_MAXIMUM:
+        return None
     return -valeur if negatif else valeur
 
 
@@ -210,4 +235,10 @@ def pluriel(nombre: int, mot: str, mot_pluriel: str | None = None) -> str:
 def nom_fichier_sur(nom: str, longueur: int = 80) -> str:
     """Nom de fichier sans caractères interdits sous Windows."""
     propre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", nom).strip(" .")
-    return (propre or "fichier")[:longueur]
+    if len(propre) > longueur:                    # nom trop long : on raccourcit le nom, jamais l'extension
+        debut, point, extension = propre.rpartition(".")
+        if point and 0 < len(extension) <= 10:
+            propre = debut[:longueur - len(extension) - 1].rstrip(" .") + point + extension
+        else:
+            propre = propre[:longueur].rstrip(" .")
+    return propre or "fichier"

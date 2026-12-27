@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 
 from .. import achats
-from ..base import Base, maintenant
+from ..base import Base, maintenant, tout_ou_rien
 from ..outils import sans_accents
 from . import controles
 from .verification import Erreur, avec_corrections
@@ -47,7 +47,8 @@ _RE_LOT = [re.compile(m) for m in (
     r"\b(\d{1,3})\s*(?:pieces|pcs|pc|unites|exemplaires)\b",
     r"\b(?:lot|pack)\s*(?:x\s*)?(\d{1,3})\b",
 )]
-_RE_OCCASION = re.compile(r"\breconditionn|\bd'occasion\b|\boccasion\b|seconde main|\bused\b|refurbished")
+_RE_OCCASION = re.compile(r"\breconditionn|\bd'occasion\b|"
+                          r"(?<!toute )(?<!chaque )(?<!grande )(?<!une )(?<!cette )(?<!pour )\boccasion\b(?! speciale)|seconde main|\bused\b|refurbished")
 
 
 _RE_UN_SEUL_OBJET = re.compile(r"\b(?:coffret|boite|kit|set|jeu|assortiment|malette|mallette|trousse|valise|"
@@ -73,6 +74,7 @@ def objets_separables(titre: str) -> bool:
     return bool(re.search(r"\b(?:lot|pack|paquet)\b", t)) and not _RE_UN_SEUL_OBJET.search(t)
 
 
+@tout_ou_rien
 def completer_sans_ia(db: Base, achat_id: int, carte: str = "", creation_id: int | None = None) -> list[str]:
     """Complète une fiche juste créée depuis une facture, sans IA. Renvoie les champs modifiés."""
     achat = db.lire("achats", achat_id)

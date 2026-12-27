@@ -21,7 +21,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from . import achats
-from .base import Base, maintenant
+from .base import Base, maintenant, tout_ou_rien
 from .outils import date_fr, euro, sans_accents
 
 COULEURS = [("#4F8EF7", "Bleu"), ("#2FB67C", "Vert"), ("#F2A33A", "Orange"), ("#E5534B", "Rouge"),
@@ -93,6 +93,7 @@ def chercher(db: Base, texte: str) -> list:
 
 # --- Liens achat <-> projet -----------------------------------------------------------------
 
+@tout_ou_rien
 def rattacher(db: Base, achat_ids, projet_id: int, automatique: bool = False) -> int:
     """Ajoute des achats à un projet (ceux déjà dedans ne changent pas). Renvoie le nombre ajouté."""
     ajoutes = 0
@@ -123,6 +124,7 @@ class Lien:
     montant: float | None = None
 
 
+@tout_ou_rien
 def definir_liens(db: Base, achat_id: int, liens: list[Lien]) -> None:
     """Remplace tous les projets d'un achat (fiche de l'achat)."""
     db.executer("DELETE FROM achat_projets WHERE achat_id = ?", (achat_id,))

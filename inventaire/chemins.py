@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from . import mac
@@ -22,6 +23,29 @@ NOM_DOSSIER = "PurchaseKeeper"
 ANCIEN_DOSSIER = "InventaireDepenses"             # nom jusqu'à la version 3.1 : s'il existe, il reste utilisé tel quel
 NOM_BASE = "inventaire.db"
 SOUS_DOSSIERS = ("factures", "photos", "pieces", "sauvegardes")
+ATTENTE = "attente"                               # factures « À vérifier », créé à la première
+
+
+def patienter(action, essais: int = 8):
+    """Un antivirus ou une synchronisation tient parfois un fichier un court instant : on réessaie (1 s environ)."""
+    for n in range(essais):
+        try:
+            return action()
+        except PermissionError:
+            if n == essais - 1:
+                raise
+            time.sleep(0.03 * (n + 1))
+
+
+def ecrire_fichier(chemin: Path, contenu: bytes, provisoire: Path | None = None) -> None:
+    """Écrit à côté, attend que ce soit vraiment sur le disque, puis remplace : après une coupure de courant, le
+    fichier est l'ancien ou le nouveau, jamais vide ni à moitié écrit."""
+    provisoire = provisoire or chemin.with_name(chemin.name + ".ecriture")
+    with open(provisoire, "wb") as f:
+        f.write(contenu)
+        f.flush()
+        os.fsync(f.fileno())
+    patienter(lambda: os.replace(provisoire, chemin))
 
 # Variable d'environnement utilisée par les tests pour ne jamais toucher aux vraies données.
 VAR_DOSSIER_TEST = "INVENTAIRE_DOSSIER"
@@ -46,22 +70,32 @@ def _fichier_config() -> Path:
 
 def lire_config() -> dict:
     try:
-        return json.loads(_fichier_config().read_text(encoding="utf-8"))
+        config = json.loads(_fichier_config().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    return config if isinstance(config, dict) else {}
 
 
 def ecrire_config(config: dict) -> None:
     """Écrit à côté puis remplace : une coupure au mauvais moment ne fait jamais perdre les réglages."""
     fichier = _fichier_config()
     provisoire = fichier.with_name(f"{fichier.name}.{os.getpid()}.ecriture")
-    provisoire.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(provisoire, fichier)
+    ecrire_fichier(fichier, json.dumps(config, ensure_ascii=False, indent=2).encode("utf-8"), provisoire)
+
+
+def _dossier_choisi() -> Path | None:
+    choisi = lire_config().get("dossier_donnees")
+    return Path(choisi) if isinstance(choisi, str) and choisi else None
+
+
+def dossier_absent() -> Path | None:
+    """Le dossier choisi dans les Réglages, s'il n'est pas accessible (disque débranché, dossier renommé)."""
+    d = _dossier_choisi()
+    return d if d is not None and not d.is_dir() else None
 
 
 def dossier_donnees() -> Path:
-    choisi = lire_config().get("dossier_donnees")
-    d = Path(choisi) if choisi else dossier_base()
+    d = _dossier_choisi() or dossier_base()
     try:
         d.mkdir(parents=True, exist_ok=True)
     except OSError:

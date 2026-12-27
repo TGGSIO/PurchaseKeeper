@@ -22,7 +22,7 @@ from pathlib import Path
 from . import chemins, securite
 from .langues import tr
 
-DOSSIERS = ("factures", "photos", "pieces", "attente")
+DOSSIERS = ("factures", "photos", "pieces", chemins.ATTENTE)
 
 
 class MigrationEchouee(Exception):
@@ -140,11 +140,16 @@ def vider_caches_en_clair(dossier: Path) -> list[str]:
                     except sqlite3.Error:
                         pass
             cx.execute("VACUUM")
+        except sqlite3.Error:
+            pass                                  # cache abîmé : l'IA le refera, vos données sont déjà chiffrées
         finally:
             cx.close()
         vides.append(tr("cache de l'IA locale"))
     for cache in (Path(dossier) / "estimation").glob("cache.db"):
-        cache.unlink(missing_ok=True)
+        try:
+            cache.unlink(missing_ok=True)
+        except OSError:
+            continue
         vides.append(tr("cache des estimations"))
     return vides
 

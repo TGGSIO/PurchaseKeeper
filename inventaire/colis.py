@@ -20,7 +20,7 @@ from urllib.parse import quote
 
 from .paresseux import requests
 
-from .base import Base, maintenant
+from .base import Base, maintenant, tout_ou_rien
 from .outils import en_date
 
 URL_SHIP24 = "https://api.ship24.com"
@@ -449,6 +449,7 @@ def verifier_reseau(client: Ship24, liste: list[dict]) -> list[Verification]:
     return verifications
 
 
+@tout_ou_rien
 def appliquer(db: Base, v: Verification) -> dict | None:
     """Enregistre le résultat d'une vérification.
 

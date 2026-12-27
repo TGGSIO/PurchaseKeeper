@@ -28,6 +28,8 @@ def ajouter_mois(d: date, mois: int) -> date:
     annee, mois_final = d.year + annees, m + 1
     if annee > date.max.year:
         return date.max
+    if annee < date.min.year:
+        return date.min
     jour = min(d.day, calendar.monthrange(annee, mois_final)[1])
     return date(annee, mois_final, jour)
 

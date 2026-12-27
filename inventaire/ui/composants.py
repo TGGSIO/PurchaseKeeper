@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCalendarWidget, QCheckBox, QC
                                QVBoxLayout, QWidget,
                                QStyle, QStyleOptionComboBox, QStylePainter)
 
-from ..outils import decimal, en_date, euro, lire_saisie
+from ..outils import date_fr, decimal, en_date, euro, lire_saisie
 from . import mouvement, theme
 from .controles import (Bouton, BoutonIcone, Bulle, Carte, Defilement, Entree, Fond, Groupe, Interrupteur, MenuFlou,
                         anneau, dessiner_icone, ecrire, image_icone, peintre, rond, au_clavier)      # noqa: F401
@@ -190,7 +190,7 @@ def cel_euro(montant: float | None) -> Cel:
 
 def cel_date(valeur) -> Cel:
     d = en_date(valeur)
-    return Cel(d.strftime("%d/%m/%Y") if d else "", d.isoformat() if d else "")
+    return Cel(date_fr(d) if d else "", d.isoformat() if d else "")
 
 
 class _Case(QTableWidgetItem):
@@ -250,21 +250,22 @@ class Tableau(QTableWidget):
         garde = self.ident()
         self.setSortingEnabled(False)
         self.setRowCount(len(lignes))
+        role_ident, role_tri = int(Qt.ItemDataRole.UserRole), int(Qt.ItemDataRole.UserRole) + 1
+        a_droite, poser = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, self.setItem
         for r, (ident, cellules) in enumerate(lignes):
             for c, cellule in enumerate(cellules):
                 if not isinstance(cellule, Cel):
                     cellule = Cel("" if cellule is None else str(cellule))
                 item = _Case(cellule.texte)
-                item.setData(Qt.ItemDataRole.UserRole, ident)
-                tri = cellule.tri if cellule.tri is not None else cellule.texte.lower()
-                item.setData(Qt.ItemDataRole.UserRole + 1, tri)
+                item.setData(role_ident, ident)
+                item.setData(role_tri, cellule.tri if cellule.tri is not None else cellule.texte.lower())
                 if cellule.droite:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                    item.setTextAlignment(a_droite)
                 if cellule.niveau:
                     item.setForeground(theme.couleur(cellule.niveau))
                 if cellule.aide:
                     item.setToolTip(cellule.aide)
-                self.setItem(r, c, item)
+                poser(r, c, item)
         self.setSortingEnabled(True)
         if garde is not None:
             self.selectionner(garde)

@@ -6,7 +6,6 @@ import csv
 import io
 import json
 import os
-import shutil
 import sqlite3
 import tempfile
 import zipfile
@@ -15,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import achats, chemins, langues, securite, stats
-from .base import ETATS, Base, copier_base
+from .base import ETATS, Base, copier_base, tout_ou_rien
 from .outils import MOIS, date_fr, decimal, lire_date, lire_montant, sans_accents
 from .langues import donnee, origine_partout, tr
 
@@ -101,12 +100,14 @@ def lire_csv(chemin: Path | str) -> tuple[list[str], list[list[str]]]:
         texte = brut.decode("latin-1")
     premiere = texte.splitlines()[0] if texte.strip() else ""
     separateur = max((";", ",", "\t", "|"), key=premiere.count)
-    lignes = [l for l in csv.reader(texte.splitlines(), delimiter=separateur) if any(c.strip() for c in l)]
+    # (StringIO, et non splitlines : une note entre guillemets peut tenir sur plusieurs lignes.)
+    lignes = [l for l in csv.reader(io.StringIO(texte, newline=""), delimiter=separateur) if any(c.strip() for c in l)]
     if not lignes:
         return [], []
     return [e.strip() for e in lignes[0]], lignes[1:]
 
 
+@tout_ou_rien
 def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
     """Importe des achats depuis un CSV. Les catégories et magasins manquants sont créés."""
     rapport = RapportImport()
@@ -136,7 +137,8 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
         for champ in ("marque", "modele", "numero_serie", "numero_commande", "moyen_paiement",
                       "lieu_stockage", "notes", "lien"):
             if brut.get(champ):
-                achat[champ] = origine_partout(brut[champ]) if champ == "moyen_paiement" else brut[champ]
+                achat[champ] = origine_partout(brut[champ]) if champ == "moyen_paiement" \
+                    else brut[champ].replace("\r\n", "\n")
         for champ in ("date_achat", "date_reception"):
             if brut.get(champ):
                 d = lire_date(brut[champ])
@@ -153,8 +155,11 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
                     achat[champ] = montant
         if brut.get("garantie_commerciale_mois"):
             mois = lire_montant(brut["garantie_commerciale_mois"])
-            if mois:
-                achat["garantie_commerciale_mois"] = int(mois)
+            if mois is not None and 0 <= mois <= 1200:                 # 100 ans au plus
+                achat["garantie_commerciale_mois"] = int(mois) or None
+            else:
+                rapport.erreurs.append(tr("Ligne {0} : montant illisible « {1} ».", numero,
+                                          brut["garantie_commerciale_mois"]))
         if brut.get("en_ligne"):
             achat["en_ligne"] = sans_accents(brut["en_ligne"]) in _OUI
         if brut.get("occasion"):
@@ -231,6 +236,7 @@ def exporter_excel(db: Base, annee: int, chemin: Path | str, mot_de_passe: str |
 
     Avec `mot_de_passe` : classeur protégé par Excel lui-même (il demande le mot de passe à l'ouverture)."""
     from openpyxl import Workbook
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
     from openpyxl.styles import Font
     from openpyxl.utils import get_column_letter
 
@@ -245,7 +251,10 @@ def exporter_excel(db: Base, annee: int, chemin: Path | str, mot_de_passe: str |
         for cellule in f[1]:
             cellule.font = gras
         for ligne in contenu:
-            f.append(ligne)
+            f.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in ligne])
+            for cellule in f[f.max_row]:
+                if cellule.data_type == "f":                # un nom qui commence par « = » reste du texte
+                    cellule.data_type = "s"
         for colonne in colonnes_euro:
             for rangee in f.iter_rows(min_row=2, min_col=colonne, max_col=colonne):
                 rangee[0].number_format = format_euro
@@ -277,7 +286,7 @@ def exporter_excel(db: Base, annee: int, chemin: Path | str, mot_de_passe: str |
 
 # --- Sauvegarde complète ------------------------------------------------------------------
 
-DOSSIERS_SAUVEGARDES = ("factures", "photos", "pieces")
+DOSSIERS_SAUVEGARDES = ("factures", "photos", "pieces", chemins.ATTENTE)
 
 # Sauvegarde complète CHIFFRÉE (sécurité active) :
 #   MAGIC_SAUVEGARDE + longueur de l'en-tête (4 octets) + en-tête JSON (les deux « enveloppes » de la clé :
@@ -304,6 +313,16 @@ def est_sauvegarde_chiffree(source: Path | str) -> bool:
         return False
 
 
+def _contenu(fichier: Path) -> bytes | None:
+    """Un seul fichier abîmé ne doit pas empêcher de sauvegarder tout le reste : il est gardé tel quel."""
+    try:
+        return securite.lire_octets(fichier)
+    except securite.FichierAbime:
+        return fichier.read_bytes()
+    except FileNotFoundError:
+        return None                               # retiré pendant la sauvegarde
+
+
 def sauvegarde_zip(cible: Path | str, db: Base | None = None, base: bytes | None = None, coffre_=None) -> Path:
     """Sauvegarde complète : base de données, factures, photos et pièces jointes.
 
@@ -319,12 +338,17 @@ def sauvegarde_zip(cible: Path | str, db: Base | None = None, base: bytes | None
         with tempfile.TemporaryDirectory() as tmp:
             copie = Path(tmp) / chemins.NOM_BASE
             copier_base(chemins.chemin_base(), copie)
-            with zipfile.ZipFile(cible, "w", zipfile.ZIP_DEFLATED) as archive:
-                archive.write(copie, chemins.NOM_BASE)
-                for nom in DOSSIERS_SAUVEGARDES:
-                    for fichier in sorted((donnees / nom).rglob("*")):
-                        if fichier.is_file():
-                            archive.write(fichier, fichier.relative_to(donnees).as_posix())
+            provisoire = cible.with_name(cible.name + ".ecriture")     # ratée, elle n'abîme pas la précédente
+            try:
+                with zipfile.ZipFile(provisoire, "w", zipfile.ZIP_DEFLATED) as archive:
+                    archive.write(copie, chemins.NOM_BASE)
+                    for nom in DOSSIERS_SAUVEGARDES:
+                        for fichier in sorted((donnees / nom).rglob("*")):
+                            if fichier.is_file():
+                                archive.write(fichier, fichier.relative_to(donnees).as_posix())
+                chemins.patienter(lambda: os.replace(provisoire, cible))
+            finally:
+                provisoire.unlink(missing_ok=True)
         return cible
 
     # Tout est assemblé en mémoire : rien de déchiffré n'est écrit sur le disque.
@@ -341,13 +365,13 @@ def sauvegarde_zip(cible: Path | str, db: Base | None = None, base: bytes | None
         for nom in DOSSIERS_SAUVEGARDES:
             for fichier in sorted((donnees / nom).rglob("*")):
                 if fichier.is_file() and not fichier.name.endswith(".ecriture"):
-                    archive.writestr(fichier.relative_to(donnees).as_posix(), securite.lire_octets(fichier))
+                    contenu = _contenu(fichier)
+                    if contenu is not None:
+                        archive.writestr(fichier.relative_to(donnees).as_posix(), contenu)
     config = securite.lire_config(donnees)
     entete = json.dumps({"version": 1, **{k: config[k] for k in _ENVELOPPES}}).encode("utf-8")
     contenu = c.chiffreur("sauvegarde").chiffrer(memoire.getvalue(), b"sauvegarde-v1")
-    provisoire = cible.with_name(cible.name + ".ecriture")
-    provisoire.write_bytes(MAGIC_SAUVEGARDE + len(entete).to_bytes(4, "big") + entete + contenu)
-    os.replace(provisoire, cible)
+    chemins.ecrire_fichier(cible, MAGIC_SAUVEGARDE + len(entete).to_bytes(4, "big") + entete + contenu)
     return cible
 
 
@@ -405,12 +429,17 @@ def _extraire(source: Path | str, tmp: Path, secret: str | None = None, coffre_=
             (tmp / chemins.NOM_BASE).write_bytes(
                 actuel.chiffreur("base").chiffrer(base, b"base-v1") if actuel is not None else base)
             for nom in noms:
-                # Seuls la base et les trois dossiers connus sont extraits, jamais en dehors du dossier.
+                # Seuls la base et les dossiers connus sont extraits, jamais en dehors du dossier.
                 partie = Path(nom)
                 if partie.is_absolute() or ".." in partie.parts or nom.endswith("/"):
                     continue
                 if partie.parts[0] in DOSSIERS_SAUVEGARDES:
-                    securite.ecrire_octets(tmp / partie, archive.read(nom))
+                    contenu = archive.read(nom)
+                    if contenu.startswith(securite.MAGIC):              # déjà abîmé à la sauvegarde : remis tel quel
+                        (tmp / partie).parent.mkdir(parents=True, exist_ok=True)
+                        (tmp / partie).write_bytes(contenu)
+                    else:
+                        securite.ecrire_octets(tmp / partie, contenu)
     except zipfile.BadZipFile:
         raise SauvegardeInvalide(tr("Ce fichier n'est pas une archive ZIP lisible.")) from None
 
@@ -449,13 +478,27 @@ def restaurer_zip(source: Path | str, secret: str | None = None) -> Path:
 
         ancien = donnees / f"avant_restauration_{datetime.now():%Y-%m-%d_%H%M%S}"
         ancien.mkdir()
-        for nom in (chemins.NOM_BASE, *DOSSIERS_SAUVEGARDES):
-            actuel = donnees / nom
-            if actuel.exists():
-                shutil.move(str(actuel), str(ancien / nom))
-            extrait = tmp / nom
-            if extrait.exists():
-                shutil.move(str(extrait), str(actuel))
-            elif nom != chemins.NOM_BASE:
-                actuel.mkdir(exist_ok=True)
+        # Tout est sur le même disque : chaque remplacement est un simple changement de nom, fait ou pas fait. Si un
+        # autre programme bloque un dossier, tout ce qui a déjà bougé revient à sa place.
+        bouges: list[tuple[Path, Path]] = []
+
+        def bouger(de: Path, vers: Path) -> None:
+            chemins.patienter(lambda: os.rename(de, vers))
+            bouges.append((de, vers))
+
+        try:
+            for nom in (chemins.NOM_BASE, *DOSSIERS_SAUVEGARDES):
+                actuel, extrait = donnees / nom, tmp / nom
+                if nom == chemins.ATTENTE and not extrait.exists():
+                    continue                      # sauvegarde d'avant la 3.4 : elle ne contenait pas ce dossier
+                if actuel.exists():
+                    bouger(actuel, ancien / nom)
+                if extrait.exists():
+                    bouger(extrait, actuel)
+        except OSError:
+            for de, vers in reversed(bouges):
+                chemins.patienter(lambda: os.rename(vers, de))
+            ancien.rmdir()
+            raise
+    chemins.dossier_donnees()                     # recrée les dossiers que la sauvegarde n'avait pas
     return ancien

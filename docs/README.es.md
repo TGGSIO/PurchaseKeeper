@@ -288,7 +288,7 @@ INVENTAIRE_DOSSIER=/tmp/inventaire_essai .venv/bin/python main.py --demo
 
 | Comando | Resultado |
 |---|---|
-| `lancer_tests.bat` | Ejecuta 474 pruebas, en carpetas temporales |
+| `lancer_tests.bat` | Ejecuta 525 pruebas, en carpetas temporales |
 | `.venv\Scripts\python construire.py` | Ejecuta las pruebas, fabrica el `.exe`, lo prueba y lo pone en `dist\` |
 | `bash construire_mac.sh` | En un Mac: fabrica la aplicación y su `.dmg` en `dist/` |
 | `bash outils/essai_mac.sh captures` | En un Mac: instala el `.dmg` en una carpeta aparte y prueba la aplicación |

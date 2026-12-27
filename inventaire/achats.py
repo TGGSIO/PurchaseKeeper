@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import shutil
+import errno
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
 from . import chemins, corbeille, regles, securite
-from .base import ETATS_POSSEDES, Base, maintenant
+from .base import ETATS_POSSEDES, Base, maintenant, tout_ou_rien
 from .outils import nom_fichier_sur, sans_accents
 from .langues import donnee, tr
 
@@ -81,23 +82,32 @@ def lister(db: Base, recherche: str = "", categorie_id: int | None = None, magas
     if occasion is not None:
         conditions.append("a.occasion = ?")
         params.append(1 if occasion else 0)
+    mots = sans_accents(recherche).split()
+    if mots:
+        trouves = ",".join(str(i) for i in _contenant(db, mots))
+        conditions.append(f"a.id IN ({trouves})")
     sql = _SELECT + (" WHERE " + " AND ".join(conditions) if conditions else "")
     sql += " ORDER BY COALESCE(a.date_achat, '') DESC, a.id DESC"
     lignes = db.tous(sql, params)
     if filtre_projet:
         ids = projets.achats_correspondants(db, filtre_projet)
         lignes = [a for a in lignes if a["id"] in ids]
-    mots = sans_accents(recherche).split()
-    if not mots:
-        return lignes
-    resultat = []
-    for a in lignes:
-        texte = sans_accents(" ".join(str(a[c] or "") for c in (
-            "nom", "marque", "modele", "numero_serie", "categorie", "magasin", "numero_commande",
-            "lieu_stockage", "notes", "etat")) + f" {donnee(a['categorie'])} {donnee(a['etat'])}")
+    return lignes
+
+
+def _contenant(db: Base, mots: list[str]) -> list[int]:
+    """Achats dont un des textes contient chacun des mots (sans accents ni majuscules)."""
+    trouves = []
+    for ident, texte, categorie, etat in db.cx.execute(
+            "SELECT a.id, IFNULL(a.nom,'')||' '||IFNULL(a.marque,'')||' '||IFNULL(a.modele,'')||' '||"
+            "IFNULL(a.numero_serie,'')||' '||IFNULL(c.nom,'')||' '||IFNULL(m.nom,'')||' '||"
+            "IFNULL(a.numero_commande,'')||' '||IFNULL(a.lieu_stockage,'')||' '||IFNULL(a.notes,'')||' '||"
+            "IFNULL(a.etat,''), c.nom, a.etat FROM achats a LEFT JOIN categories c ON c.id = a.categorie_id "
+            "LEFT JOIN magasins m ON m.id = a.magasin_id"):
+        texte = sans_accents(f"{texte} {donnee(categorie)} {donnee(etat)}")
         if all(mot in texte for mot in mots):
-            resultat.append(a)
-    return resultat
+            trouves.append(ident)
+    return trouves
 
 
 def lire(db: Base, achat_id: int):
@@ -125,6 +135,7 @@ def enregistrer(db: Base, donnees: dict, achat_id: int | None = None) -> int:
     return achat_id
 
 
+@tout_ou_rien
 def dupliquer(db: Base, achat_id: int) -> int:
     """Copie un achat (sans numéro de série, photos, factures, retour ni vente)."""
     source = db.lire("achats", achat_id)
@@ -137,6 +148,7 @@ def dupliquer(db: Base, achat_id: int) -> int:
     return enregistrer(db, copie)
 
 
+@tout_ou_rien
 def supprimer(db: Base, achat_id: int) -> None:
     """Supprime l'achat et ses photos. Les factures restent dans la section Factures."""
     for photo in db.tous("SELECT fichier FROM photos WHERE achat_id = ?", (achat_id,)):
@@ -155,28 +167,64 @@ def _effacer(relatif: str | None) -> None:
         corbeille.effacer(chemin)          # mis de côté pendant une suppression annulable
 
 
+class CopieImpossible(OSError):
+    """Un fichier choisi ne peut pas être lu ou rangé : le texte est prêt à être montré."""
+
+
+@contextmanager
+def fichier_lisible(source: Path | str):
+    """Traduit une erreur de disque en une phrase simple (clé USB retirée, disque plein...)."""
+    try:
+        yield
+    except CopieImpossible:
+        raise
+    except OSError as exc:
+        if isinstance(exc, FileNotFoundError):
+            raison = tr("fichier introuvable")
+        elif exc.errno == errno.ENOSPC:
+            raison = tr("il n'y a plus de place sur le disque")
+        elif isinstance(exc, PermissionError):
+            raison = tr("accès refusé")
+        else:
+            raison = exc.strerror or type(exc).__name__
+        raise CopieImpossible(tr("« {0} » n'a pas pu être lu ou copié ({1}). Rien n'a été enregistré.",
+                                 Path(source).name, raison)) from exc
+
+
+def nom_d_origine(chemin: Path | str) -> str:
+    """Nom du fichier tel que l'utilisateur l'a déposé, même après un passage par la file « À vérifier »."""
+    chemin = Path(chemin)
+    return chemin.name.removeprefix("attente_") if chemin.parent == chemins.dossier_donnees() / chemins.ATTENTE \
+        else chemin.name
+
+
 # --- fichiers liés ------------------------------------------------------------------------
 
 def copier_fichier(source: Path, sous_dossier: str, prefixe: str) -> str:
     """Copie un fichier dans le dossier des données et renvoie son chemin relatif."""
     source = Path(source)
     dossier = chemins.dossier_donnees() / sous_dossier
-    dossier.mkdir(parents=True, exist_ok=True)
-    nom = nom_fichier_sur(f"{prefixe}_{source.name}")
+    with fichier_lisible(source):
+        dossier.mkdir(parents=True, exist_ok=True)
+    nom = nom_fichier_sur(f"{prefixe}_{nom_d_origine(source)}")
     cible = dossier / nom
     numero = 1
     while cible.exists():
         cible = dossier / f"{Path(nom).stem}_{numero}{Path(nom).suffix}"
         numero += 1
-    securite.copier(source, cible)          # chiffré si la sécurité est active (déchiffré à la lecture s'il l'était)
+    with fichier_lisible(source):
+        securite.copier(source, cible)      # chiffré si la sécurité est active (déchiffré à la lecture s'il l'était)
+    corbeille.copie(cible)                  # retiré si la suite de l'enregistrement échoue
     return cible.relative_to(chemins.dossier_donnees()).as_posix()
 
 
+@tout_ou_rien
 def ajouter_photo(db: Base, achat_id: int, source: Path) -> int:
     relatif = copier_fichier(source, "photos", f"achat{achat_id}")
     return db.inserer("photos", {"achat_id": achat_id, "fichier": relatif})
 
 
+@tout_ou_rien
 def supprimer_photo(db: Base, photo_id: int) -> None:
     photo = db.lire("photos", photo_id)
     if photo:
@@ -258,6 +306,7 @@ def historique_valeur(db: Base, achat_id: int) -> list:
 TYPES_PRIX_REEL = ["Offre reçue", "Prix de vente constaté", "Valeur fixée à la main", "Autre"]
 
 
+@tout_ou_rien
 def definir_valeur_manuelle(db: Base, achat_id: int, valeur: float | None, type_prix: str = "Valeur fixée à la main",
                             quand: str | None = None, note: str = "") -> None:
     """Prix réel ou valeur verrouillée à la main (None : retour à l'estimation automatique).

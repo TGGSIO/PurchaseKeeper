@@ -7,11 +7,13 @@ Fait ») ; une notification Windows n'est envoyée que si l'appli est réduite d
 from __future__ import annotations
 
 import traceback
+from datetime import date
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
 from PySide6.QtWidgets import QSystemTrayIcon, QWidget
 
 from .. import rappels
+from ..achats import CopieImpossible
 from ..base import Base
 from .composants import bouton, etiquette, rangee
 from .controles import BoutonIcone, Entree, MenuFlou, Surface
@@ -37,7 +39,7 @@ class _Tache(QRunnable):
             resultat = self.fonction()
         except Exception as exc:  # noqa: BLE001 - l'erreur est renvoyée à l'interface
             traceback.print_exc()
-            self.signaux.echec.emit(f"{type(exc).__name__} : {exc}")
+            self.signaux.echec.emit(str(exc) if isinstance(exc, CopieImpossible) else f"{type(exc).__name__} : {exc}")
         else:
             self.signaux.termine.emit(resultat)
 
@@ -69,6 +71,7 @@ class Contexte(QObject):
         self._rappels_affiches: dict[int, QWidget] = {}     # rappels en bandeau, un seul par rappel
         # Base chiffrée : les écritures rapprochées (import, création de plusieurs achats) sont regroupées en une
         # seule réécriture du fichier chiffré ; une vérification régulière rattrape les écritures directes.
+        self._ecriture_ratee = False
         self._ecriture = QTimer(self)
         self._ecriture.setSingleShot(True)
         self._ecriture.setInterval(400)
@@ -76,13 +79,30 @@ class Contexte(QObject):
         self._ecriture_reguliere = QTimer(self)
         self._ecriture_reguliere.setInterval(3000)
         self._ecriture_reguliere.timeout.connect(self._sauver)
+        self._jour = date.today()
+        self._ecriture_reguliere.timeout.connect(self._nouveau_jour)
         self._ecriture_reguliere.start()
         if hasattr(db, "ecriture_differee"):
             db.ecriture_differee = self._ecriture.start
 
     def _sauver(self) -> None:
-        if getattr(self.db, "ouverte", False):
+        if not getattr(self.db, "ouverte", False):
+            return
+        try:
             self.db.sauver()
+            self._ecriture_ratee = False
+        except OSError as exc:                 # disque plein, débranché... : un seul message, et on réessaie
+            if not self._ecriture_ratee:
+                self._ecriture_ratee = True
+                self._message(tr("Vos derniers changements n'ont pas pu être enregistrés ({0}). Vérifiez qu'il reste de "
+                                 "la place sur le disque. L'appli réessaie toute seule.", exc.strerror or
+                                 type(exc).__name__), "urgent")
+
+    def _nouveau_jour(self) -> None:
+        """Appli restée ouverte après minuit : les « encore 5 jours » se remettent à jour."""
+        if self._jour != date.today() and self.db.ouverte:
+            self._jour = date.today()
+            self.modifie.emit()
 
     # --- tâches de fond -------------------------------------------------------------------
 

@@ -645,6 +645,15 @@ class PageDecoupage(PanneauPage):
         self.tableau.setCurrentItem(None)
         self._lire_montants_docs()
         documents = self._documents_choisis()
+        avant = [(d, d.articles, d.corrections) for d in documents]
+        try:
+            self._valider_documents(documents)
+        finally:
+            if self.resultat is None:            # refusé ou impossible : le tableau garde toutes ses lignes
+                for doc, articles, corrections in avant:
+                    doc.articles, doc.corrections = articles, corrections
+
+    def _valider_documents(self, documents: list[Document]) -> None:
         if not documents:
             self.message.setText(tr("Aucun document coché : rien à enregistrer (« Ignorer ce fichier » pour quitter)."))
             return
@@ -684,7 +693,7 @@ class PageDecoupage(PanneauPage):
             message(tr("Facture ré-analysée : {0}.", Analyse(documents).resume()), "ok",
                     [(defaire(), lambda: self._annuler_reanalyse(ident))], duree=12000)
         else:
-            r = commandes.enregistrer_documents(self.db, self.chemin, documents, commun, self.chemin.name,
+            r = commandes.enregistrer_documents(self.db, self.chemin, documents, commun,
                                                 pieces_jointes=self.pieces_jointes)
             self.resultat = r
             if self.ctx.traitement is not None:

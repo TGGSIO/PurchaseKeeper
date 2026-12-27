@@ -6,10 +6,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 
+import shiboken6
 from PySide6.QtCore import QByteArray, QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QCheckBox, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from . import mouvement, theme
@@ -1077,6 +1078,21 @@ class Carte(QWidget):
             vider_element(self.corps.takeAt(0))
 
 
+def elements(disposition) -> list[QWidget]:
+    """Les éléments posés dans une mise en page, dans l'ordre. À utiliser à la place de `itemAt` : Qt détruit une
+    place (QWidgetItem) avec son élément sans prévenir Python, qui garderait son adresse ; le prochain élément créé à
+    cette adresse serait confondu avec elle, et l'appli se fermerait d'un coup."""
+    trouves = []
+    for i in range(disposition.count()):
+        place = disposition.itemAt(i)
+        widget = place.widget()
+        if not isinstance(place, QLayout):
+            shiboken6.invalidate(place)                 # Python oublie la place, pas l'élément
+        if widget is not None:
+            trouves.append(widget)
+    return trouves
+
+
 def vider_element(element) -> None:
     widget = element.widget()
     if widget is not None:
@@ -1120,8 +1136,7 @@ class Groupe(Carte):
         self.surface.dessiner = self._traits
 
     def _traits(self, p: QPainter) -> None:
-        visibles = [w for w in (self.corps.itemAt(i).widget() for i in range(self.corps.count()))
-                    if w is not None and not w.isHidden()]
+        visibles = [w for w in elements(self.corps) if not w.isHidden()]
         for w in visibles[1:]:
             p.fillRect(QRectF(16, w.y(), self.surface.width() - 16, 1), QColor(theme.couleurs["bord"]))
 
@@ -1172,8 +1187,7 @@ class Groupe(Carte):
         if isinstance(element, QWidget):
             return isinstance(element, (QPlainTextEdit, QLabel)) or \
                 isinstance(element, QLineEdit) and element.maximumWidth() > 5000
-        return any(element.itemAt(i).widget() is not None and Groupe._large(element.itemAt(i).widget())
-                   and not isinstance(element.itemAt(i).widget(), QLabel) for i in range(element.count()))
+        return any(Groupe._large(w) and not isinstance(w, QLabel) for w in elements(element))
 
 
 # --- Bloc repliable ------------------------------------------------------------------------------
@@ -1225,34 +1239,41 @@ class Repli(QWidget):
         pile.addWidget(self.tete, 0, Qt.AlignmentFlag.AlignLeft)
         pile.addWidget(contenu)
         contenu.setVisible(ouvert)
+        self._animation, self._minimum = None, 0
 
     def ouvrir(self, oui: bool = True) -> None:
         self.tete.setChecked(oui)
 
     def _basculer(self, oui: bool) -> None:
-        avant = self.contenu.height()
         fin = 16777215
+        en_route = self._animation is not None         # deux clics rapides : on repart d'où en est le bloc
+        mouvement.arreter(self._animation)
+        self._animation = None
+        depart = self.contenu.height() if en_route or not oui else 0
+        if not en_route:
+            self._minimum = self.contenu.minimumHeight()
         if oui:
             self.contenu.show()
             large = self.contenu.width() if self.contenu.width() > 100 else self.width()
             but = self.contenu.heightForWidth(large) if self.contenu.hasHeightForWidth() else \
                 self.contenu.sizeHint().height()
+            but = max(but, self._minimum)
         else:
             but = 0
-        depart = 0 if oui else avant
-        minimum = self.contenu.minimumHeight()
+        angle = self.tete.angle
         self.contenu.setMinimumHeight(0)
 
         def pas(k: float) -> None:
-            self.tete.angle = k if oui else 1 - k
+            self.tete.angle = angle + ((1.0 if oui else 0.0) - angle) * k
             self.tete.update()
             self.contenu.setMaximumHeight(max(0, round(depart + (but - depart) * k)))
 
         def fini() -> None:
+            self._animation = None
             self.contenu.setMaximumHeight(fin)
-            self.contenu.setMinimumHeight(minimum)
+            self.contenu.setMinimumHeight(self._minimum)
             self.contenu.setVisible(oui)
-        mouvement.animer(self, 450 if self.isVisible() else 0, pas, fini)
+        self._animation = mouvement.animer(self, 450 if self.isVisible() else 0, pas, fini)
 
 
 # --- Champ de recherche --------------------------------------------------------------------------

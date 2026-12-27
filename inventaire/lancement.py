@@ -6,15 +6,16 @@ import ctypes
 import getpass
 import os
 import sys
+import tempfile
 import traceback
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QThreadPool, QTimer, Qt
+from PySide6.QtCore import QLockFile, QProcess, QThreadPool, QTimer, Qt
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
 
-from . import NOM_APPLI, VERSION, chemins, echanges, mac, mise_a_jour, securite
+from . import NOM_APPLI, VERSION, chemins, echanges, mac, mise_a_jour, reserve, securite
 from .base import Base, sauvegarde_auto
 from .langues import tr
 
@@ -40,9 +41,14 @@ def _erreur_imprevue(type_, valeur, trace) -> None:
     """Une erreur non prévue est notée dans le journal et signalée par un message dans l'appli
     (jamais une fenêtre séparée), au lieu de disparaître en silence. Ni le journal ni le message ne
     contiennent de données."""
+    from .achats import CopieImpossible
     from .securite import Verrouille
     if issubclass(type_, Verrouille):
         return              # une tâche s'est terminée pendant le verrouillage : elle sera refaite plus tard
+    if issubclass(type_, CopieImpossible):
+        from .ui.hote import message
+        message(str(valeur), "rouge", duree=15000)
+        return
     _journal(resume_erreur(type_, trace))
     from .ui.hote import message
     message(tr("Une erreur inattendue s'est produite ({0}). L'appli continue de fonctionner ; l'endroit du "
@@ -57,9 +63,10 @@ def _message_au_prochain_demarrage(texte: str, niveau: str = "info") -> None:
 
 
 class FenetreErreur(QMainWindow):
-    """Seule fenêtre de l'appli quand la base ne peut pas être ouverte : le message, et « Quitter »."""
+    """Seule fenêtre de l'appli quand la base ne peut pas être ouverte : le message, « Quitter », et au besoin une
+    autre issue (texte du bouton, action)."""
 
-    def __init__(self, texte: str):
+    def __init__(self, texte: str, autre: tuple | None = None):
         super().__init__()
         self.setWindowTitle(NOM_APPLI)
         self.resize(640, 260)
@@ -72,20 +79,39 @@ class FenetreErreur(QMainWindow):
         disposition = QVBoxLayout(centre)
         disposition.setContentsMargins(24, 24, 24, 24)
         disposition.addWidget(label, 1)
-        disposition.addWidget(quitter, 0, Qt.AlignmentFlag.AlignRight)
+        boutons = QHBoxLayout()
+        boutons.addStretch(1)
+        if autre:
+            b = QPushButton(autre[0])
+            b.clicked.connect(autre[1])
+            boutons.addWidget(b)
+        boutons.addWidget(quitter)
+        disposition.addLayout(boutons)
         self.setCentralWidget(centre)
 
 
 class InstanceUnique:
-    """Une seule appli à la fois : la seconde demande à la première de se montrer, puis s'arrête."""
+    """Une seule appli à la fois : la seconde demande à la première de se montrer, puis s'arrête.
+    Le verrou est pris dès le lancement, avant que la première sache répondre : deux clics rapprochés ouvraient sinon
+    deux applis sur la même base."""
 
     def __init__(self):
         utilisateur = "".join(c for c in getpass.getuser() if c.isalnum())
         suffixe = "".join(c for c in os.environ.get(chemins.VAR_DOSSIER_TEST, "") if c.isalnum())[-24:]
         self.nom = NOM_INSTANCE + utilisateur + suffixe
         self.serveur: QLocalServer | None = None
+        self.verrou = QLockFile(str(Path(tempfile.gettempdir()) / f"{self.nom}.lock"))
+        self.verrou.setStaleLockTime(0)            # (un verrou laissé par une appli arrêtée net est reconnu quand même)
 
     def deja_lancee(self) -> bool:
+        for _ in range(20):                        # l'autre est en train de s'ouvrir ou de se fermer : 3 s au plus
+            if self._appeler():
+                return True
+            if self.verrou.tryLock(150):
+                return False
+        return True
+
+    def _appeler(self) -> bool:
         prise = QLocalSocket()
         prise.connectToServer(self.nom)
         if prise.waitForConnected(400):
@@ -102,10 +128,14 @@ class InstanceUnique:
         self.serveur.newConnection.connect(lambda: (self.serveur.nextPendingConnection(), quand_appelee()))
         self.serveur.listen(self.nom)
 
-    def fermer(self) -> None:
+    def ne_plus_repondre(self) -> None:
         if self.serveur is not None:
             self.serveur.close()
             self.serveur = None
+
+    def fermer(self) -> None:
+        self.ne_plus_repondre()
+        self.verrou.unlock()
 
 
 def _relancer(instance: InstanceUnique) -> None:
@@ -126,6 +156,7 @@ def _mettre_a_jour(exe: Path) -> None:
     version qui se rouvre. Rien ne doit être importé après le remplacement (l'appli lit ses modules dans son .exe)."""
     reussi = tr("Mise à jour terminée.")
     rate = tr("La mise à jour n'a pas pu s'installer. L'appli est restée comme avant.")
+    QThreadPool.globalInstance().waitForDone(10000)          # plus personne ne lit dans l'ancien fichier
     try:
         mise_a_jour.remplacer(exe)
     except OSError as exc:
@@ -138,6 +169,7 @@ def _mettre_a_jour(exe: Path) -> None:
 
 
 def principal(arguments: list[str]) -> int:
+    reserve.installer()
     sys.excepthook = _erreur_imprevue
     if "--alerte" in arguments:
         from . import alerte_garantie
@@ -161,6 +193,20 @@ def principal(arguments: list[str]) -> int:
     instance = InstanceUnique()
     if not autotest and instance.deja_lancee():
         return 0
+
+    absent = chemins.dossier_absent()
+    if absent is not None:
+        # Sans ce message, l'appli s'ouvrait vide, dans un autre dossier, comme si tout avait été perdu.
+        def dossier_habituel() -> None:
+            chemins.definir_dossier_donnees(None)
+            _relancer(instance)
+
+        erreur = FenetreErreur(tr("Le dossier de vos données n'est pas accessible :\n{0}\n\nVos données ne sont pas "
+                                  "perdues : branchez le disque, puis rouvrez l'appli.", absent),
+                               (tr("Utiliser le dossier habituel"), dossier_habituel))
+        erreur.show()
+        appli.exec()
+        return 1
 
     # Copies déchiffrées laissées par une session interrompue (coupure de courant...) : supprimées.
     securite.nettoyer_temporaires(tous_les_processus=True)
@@ -301,9 +347,17 @@ def principal(arguments: list[str]) -> int:
         deverrouillee()
 
     if autotest:
-        from . import autotest as essai
         sortie = Path(arguments[arguments.index("--autotest") + 1])
-        QTimer.singleShot(300, lambda: appli.exit(essai.lancer(appli, ctx, fenetre, sortie)))
+
+        def essayer() -> None:
+            code_essai = 3                            # une erreur imprévue arrête l'essai au lieu de le laisser ouvert
+            try:
+                from . import autotest as essai
+                code_essai = essai.lancer(appli, ctx, fenetre, sortie)
+            finally:
+                appli.exit(code_essai)
+
+        QTimer.singleShot(300, essayer)
         code = appli.exec()
         ctx.ia.annuler()
         QThreadPool.globalInstance().waitForDone(5000)      # une tâche de fond ne doit pas finir après l'appli
@@ -316,13 +370,18 @@ def principal(arguments: list[str]) -> int:
         QTimer.singleShot(15000, lambda: mise_a_jour.effacer(mise_a_jour.ancien(Path(sys.executable))))
     instance.ecouter(fenetre.montrer)
     fenetre.show()
+    # Pendant que l'on tape son mot de passe : de quoi lire les factures, sans jamais faire attendre.
+    QTimer.singleShot(700, lambda: ctx.en_fond(lambda: reserve.sortir(en_avance=True)))
     code = appli.exec()
+    reserve.arreter()
+    instance.ne_plus_repondre()       # rouverte aussitôt, l'appli attend la fin de l'enregistrement
     ctx.ia.annuler()                  # une tâche d'IA en cours aussi (rien n'avait encore été enregistré)
     try:
         db.fermer()                   # derniers changements écrits (chiffrés)
-    except Exception:  # noqa: BLE001 - déjà fermée lors d'un redémarrage
-        pass
+    except Exception as exc:  # noqa: BLE001 - disque plein ou débranché
+        _journal(f"Enregistrement impossible à la fermeture ({type(exc).__name__})")
     securite.verrouiller()            # clé effacée, copies déchiffrées temporaires supprimées
     if a_mettre_a_jour:
         _mettre_a_jour(a_mettre_a_jour[0])
+    instance.fermer()
     return code

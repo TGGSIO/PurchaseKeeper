@@ -311,7 +311,8 @@ class DialogueVerification(PanneauPage):
         groupe.addRow("", un_seul)
         return groupe
 
-    def _ajouter_ligne(self, nom: str, quantite: int, prix: float | None, editer: bool = False) -> None:
+    def _ajouter_ligne(self, nom: str, quantite: int, prix: float | None, editer: bool = False,
+                       categorie: int | None = None) -> None:
         r = self.articles.rowCount()
         self.articles.blockSignals(True)
         self.articles.insertRow(r)
@@ -322,7 +323,7 @@ class DialogueVerification(PanneauPage):
         montant = QTableWidgetItem(decimal(prix))
         montant.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.articles.setItem(r, 2, montant)
-        probable = self.db.id_categorie(suggestions.categorie_probable(nom), creer=False)
+        probable = categorie or self.db.id_categorie(suggestions.categorie_probable(nom), creer=False)
         self.articles.setCellWidget(r, 3, ChampChoix(self.categories, probable))
         self.articles.blockSignals(False)
         if editer:
@@ -356,7 +357,7 @@ class DialogueVerification(PanneauPage):
             fusion = fusionner(fusion, Article(s.nom, s.quantite, s.prix, categorie_id=s.categorie_id))
         for r in reversed(lignes):
             self.articles.removeRow(r)
-        self._ajouter_ligne(fusion.nom, fusion.quantite, fusion.prix)
+        self._ajouter_ligne(fusion.nom, fusion.quantite, fusion.prix, categorie=fusion.categorie_id)
         self.message.setText("")
 
     def _separer_ligne(self) -> None:
@@ -368,7 +369,7 @@ class DialogueVerification(PanneauPage):
         s = self._ligne_saisie(r)
         self.articles.removeRow(r)
         for morceau in separer(Article(s.nom, s.quantite, s.prix)):
-            self._ajouter_ligne(morceau.nom, morceau.quantite, morceau.prix)
+            self._ajouter_ligne(morceau.nom, morceau.quantite, morceau.prix, categorie=s.categorie_id)
         self.message.setText("")
 
     # --- lecture des champs ---------------------------------------------------------------

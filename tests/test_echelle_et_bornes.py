@@ -54,7 +54,7 @@ def test_champs_de_nombres_bornes(appli):
     entier, montant = ChampEntier(), ChampMontant()
     QTest.keyClicks(entier, "9" * 40)
     QTest.keyClicks(montant, "9" * 400)
-    assert entier.valeur() <= 999_999 and montant.valeur() < 1e15
+    assert entier.valeur() <= 999_999 and montant.valeur() is None      # au-delà de 1e12, ce n'est pas un prix
 
 
 def test_calendrier_jamais_ecrase(appli):

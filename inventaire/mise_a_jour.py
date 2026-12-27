@@ -17,7 +17,6 @@ import platform
 import re
 import sys
 import time
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,6 +48,7 @@ def _serveurs() -> tuple[str, str]:
 
 
 def _demander(adresse: str, delai: int):
+    import urllib.request                         # ici : l'appli s'ouvre plus vite
     return urllib.request.urlopen(urllib.request.Request(adresse, headers={
         "User-Agent": "PurchaseKeeper", "Accept": "application/vnd.github+json, */*"}), timeout=delai)
 

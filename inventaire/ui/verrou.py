@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QEventLoop, Qt, QTimer, Signal
 from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import QLineEdit, QProgressBar, QStackedWidget, QWidget
 
@@ -20,6 +20,12 @@ from ..langues import revenir, tr
 
 AVERTISSEMENT = (tr("Sans le mot de passe NI la clé de secours, vos données sont définitivement illisibles : "
                  "personne ne pourra les récupérer, pas même l'auteur de l'appli."))
+
+
+def afficher_maintenant() -> None:
+    """Montre le texte « en cours » avant un calcul. Les touches et les clics attendent : Entrée appuyée deux fois ne
+    lance pas deux vérifications."""
+    QGuiApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
 
 
 def champ_mot_de_passe(indication: str) -> QLineEdit:
@@ -133,7 +139,8 @@ class _Cadre(QWidget):
         super().__init__()
         self.setObjectName("fond")
         self.dessin = Illustration("verrou")
-        self.dessin.setVisible(image)
+        if not image:                      # (montrer un élément pas encore placé ouvrirait une petite fenêtre)
+            self.dessin.hide()
         colonne_ = QWidget()
         colonne_.setFixedWidth(self.LARGEUR)
         colonne_.setLayout(colonne(rangee(None, self.dessin, None), *elements, espace=12))
@@ -260,26 +267,33 @@ class EcranCreation(QStackedWidget):
         self.erreur2.setText(tr("Chiffrement des données en cours…"))
         definir_niveau(self.erreur2, "")
         self.b_terminer.setEnabled(False)
-        QGuiApplication.processEvents()
+        afficher_maintenant()
         coffre = securite.Coffre(self._cle)
-        securite.ecrire_config(self.dossier, self._config)
+        try:
+            securite.ecrire_config(self.dossier, self._config)
+        except OSError as exc:
+            self._echec_chiffrement(exc)
+            return
         try:
             rapport = migration_securite.migrer(self.dossier, coffre, self._progression)
         except migration_securite.MigrationEchouee as exc:
             # Rien n'a changé : les données restent en clair et le mot de passe n'est pas activé.
             securite.chemin_config(self.dossier).unlink(missing_ok=True)
-            self.erreur2.setText(tr("Le chiffrement n'a pas pu se faire ({0}). Rien n'a été modifié : vos "
-                                    "données sont intactes. Vérifiez la place libre sur le disque puis "
-                                    "réessayez.", exc))
-            definir_niveau(self.erreur2, "rouge")
-            self.b_terminer.setEnabled(True)
+            self._echec_chiffrement(exc)
             return
         self._cle = None
         self.pret.emit(coffre, rapport)
 
+    def _echec_chiffrement(self, exc: Exception) -> None:
+        self.erreur2.setText(tr("Le chiffrement n'a pas pu se faire ({0}). Rien n'a été modifié : vos "
+                                "données sont intactes. Vérifiez la place libre sur le disque puis "
+                                "réessayez.", exc))
+        definir_niveau(self.erreur2, "rouge")
+        self.b_terminer.setEnabled(True)
+
     def _progression(self, rang: int, total: int, _nom: str) -> None:
         self.erreur2.setText(tr("Chiffrement des données en cours… {0} / {1}", rang, total))
-        QGuiApplication.processEvents()
+        afficher_maintenant()
 
 
 class PanneauExport(Panneau):
@@ -452,7 +466,9 @@ class EcranVerrou(QStackedWidget):
             return
         self.etat.setText(tr("Vérification…"))
         definir_niveau(self.etat, "")
-        QGuiApplication.processEvents()
+        self.b_ouvrir.setEnabled(False)          # Entrée appuyée une seconde fois : ignorée pendant l'affichage
+        afficher_maintenant()
+        self.b_ouvrir.setEnabled(True)
         try:
             coffre = securite.deverrouiller(self.dossier, self.mdp.text())
         except Exception as exc:  # noqa: BLE001 - mot de passe faux, attente, fichier abîmé

@@ -92,9 +92,9 @@ class PageParametres(Page):
         boutons = rangee(bouton(tr("Ajouter une catégorie"), self._ajouter_categorie),
                          bouton(tr("Supprimer la catégorie"), self._supprimer_categorie, danger=True), None)
         contenu = QWidget()
-        contenu.setLayout(colonne(carte_liste(self.categories), etiquette(
-            tr("Double-cliquez sur un nom pour le modifier."), "aide"), boutons, espace=10))
-        contenu.layout().itemAt(1).widget().setContentsMargins(16, 0, 16, 0)
+        conseil = etiquette(tr("Double-cliquez sur un nom pour le modifier."), "aide")
+        conseil.setContentsMargins(16, 0, 16, 0)
+        contenu.setLayout(colonne(carte_liste(self.categories), conseil, boutons, espace=10))
         self.repli_categories = Repli(tr("Catégories d'achats"), contenu)
         return self.repli_categories
 
@@ -378,22 +378,29 @@ class PageParametres(Page):
                              "(vos données actuelles restent dans l'ancien dossier)"), tr("Utiliser ce dossier")):
                 return
         else:
+            if cible.resolve().is_relative_to(actuel.resolve()):
+                informer(self, "", tr("Choisissez un dossier en dehors de celui des données."), erreur=True)
+                return
             if not confirmer(self, tr("Dossier des données"),
                              tr("Copier vos données dans :\n{0}\n\nL'ancien dossier est conservé tel quel, "
                                 "vous pourrez le supprimer ensuite. L'appli va redémarrer.", cible), tr("Copier et redémarrer")):
                 return
             try:
                 self.db.cx.commit()
+                for nom in (*chemins.SOUS_DOSSIERS, chemins.ATTENTE):
+                    if (actuel / nom).is_dir():
+                        shutil.copytree(actuel / nom, cible / nom, dirs_exist_ok=True)
+                # La base en dernier : une copie interrompue ne passe jamais pour un dossier complet.
+                provisoire = cible / (chemins.NOM_BASE + ".copie")
                 if self.db.chiffree:
                     # Base chiffrée : copiée telle quelle, avec le fichier des clés (sans lui, rien ne s'ouvrirait).
                     self.db.sauver()
-                    shutil.copy2(chemins.chemin_base(), cible / chemins.NOM_BASE)
+                    shutil.copy2(chemins.chemin_base(), provisoire)
                     shutil.copy2(securite.chemin_config(actuel), securite.chemin_config(cible))
                 else:
                     from ...base import copier_base
-                    copier_base(chemins.chemin_base(), cible / chemins.NOM_BASE)
-                for nom in chemins.SOUS_DOSSIERS:
-                    shutil.copytree(actuel / nom, cible / nom, dirs_exist_ok=True)
+                    copier_base(chemins.chemin_base(), provisoire)
+                provisoire.replace(cible / chemins.NOM_BASE)
             except OSError as exc:
                 informer(self, tr("Dossier des données"), tr("La copie a échoué :\n{0}", exc), erreur=True)
                 return

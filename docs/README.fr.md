@@ -288,7 +288,7 @@ INVENTAIRE_DOSSIER=/tmp/inventaire_essai .venv/bin/python main.py --demo
 
 | Commande | Résultat |
 |---|---|
-| `lancer_tests.bat` | Lance 474 tests, dans des dossiers temporaires |
+| `lancer_tests.bat` | Lance 525 tests, dans des dossiers temporaires |
 | `.venv\Scripts\python construire.py` | Lance les tests, fabrique le `.exe`, l'essaie, puis le met dans `dist\` |
 | `bash construire_mac.sh` | Sur un Mac : fabrique l'appli et son `.dmg` dans `dist/` |
 | `bash outils/essai_mac.sh captures` | Sur un Mac : installe le `.dmg` dans un dossier à part et essaie l'appli |

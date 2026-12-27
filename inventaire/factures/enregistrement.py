@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from .. import achats, colis
-from ..base import Base, maintenant
+from ..base import Base, maintenant, tout_ou_rien
 from ..outils import date_fr, euro
 from ..langues import tr
 
@@ -20,13 +20,11 @@ from ..langues import tr
 def empreinte(chemin: Path | str) -> str:
     """Empreinte du fichier : deux fichiers identiques ont la même."""
     from .. import securite
-    if securite.est_chiffre(chemin):                 # facture déjà rangée (chiffrée) : empreinte du contenu
-        return hashlib.sha256(securite.lire_octets(chemin)).hexdigest()
-    h = hashlib.sha256()
-    with open(chemin, "rb") as f:
-        for bloc in iter(lambda: f.read(1 << 20), b""):
-            h.update(bloc)
-    return h.hexdigest()
+    with achats.fichier_lisible(chemin):
+        if securite.est_chiffre(chemin):             # facture déjà rangée (chiffrée) : empreinte du contenu
+            return hashlib.sha256(securite.lire_octets(chemin)).hexdigest()
+        with open(chemin, "rb") as f:
+            return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def chercher_doublons(db: Base, numero_facture: str = "", total: float | None = None,
@@ -98,8 +96,10 @@ class Resultat:
     achat_ids: list[int]
     magasin_id: int | None
     colis_id: int | None
+    colis_cree: bool = False          # faux : ce colis était déjà suivi avant (il survit à une annulation)
 
 
+@tout_ou_rien
 def enregistrer(db: Base, saisie: Saisie) -> Resultat:
     magasin_id = None
     if saisie.magasin.strip():
@@ -120,7 +120,7 @@ def enregistrer(db: Base, saisie: Saisie) -> Resultat:
         [decoupage.Article(l.nom.strip(), max(1, l.quantite), l.prix) for l in lignes])
 
     facture_id = db.inserer("factures", {
-        "nom_original": saisie.fichier.name if saisie.fichier else None,
+        "nom_original": achats.nom_d_origine(saisie.fichier) if saisie.fichier else None,
         "empreinte": empreinte(saisie.fichier) if saisie.fichier else None,
         "magasin_id": magasin_id, "date_facture": saisie.date,
         "numero_facture": saisie.numero_facture.strip(), "numero_commande": numero_commande,
@@ -169,12 +169,13 @@ def enregistrer(db: Base, saisie: Saisie) -> Resultat:
         db.executer("INSERT OR IGNORE INTO achat_factures (achat_id, facture_id) VALUES (?, ?)",
                     (achat_id, facture_id))
 
-    colis_id = None
+    colis_id, colis_cree = None, False
     numero = colis.nettoyer_numero(saisie.numero_suivi)
     if saisie.suivre_colis and numero and achat_ids:
         nom_colis = db.lire("achats", achat_ids[0])["nom"]
         try:
             colis_id = colis.ajouter(db, numero, nom_colis[:60], achat_ids[0])
+            colis_cree = True
         except colis.ColisExistant:
             existant = db.un("SELECT id, achat_id FROM colis WHERE numero_suivi = ?", (numero,))
             colis_id = existant["id"]
@@ -182,9 +183,10 @@ def enregistrer(db: Base, saisie: Saisie) -> Resultat:
                 db.modifier("colis", colis_id, {"achat_id": achat_ids[0]})
         except colis.NumeroInvalide:
             colis_id = None
-    return Resultat(facture_id, achat_ids, magasin_id, colis_id)
+    return Resultat(facture_id, achat_ids, magasin_id, colis_id, colis_cree)
 
 
+@tout_ou_rien
 def joindre_fichier(db: Base, achat_id: int, fichier: Path | str) -> int:
     """Facture ajoutée depuis la fiche d'un achat : le fichier est copié dans le dossier de l'appli et lié
     à l'achat (sans lecture automatique : celle-ci se fait depuis la page Factures). Renvoie son identifiant.
@@ -205,6 +207,7 @@ def joindre_fichier(db: Base, achat_id: int, fichier: Path | str) -> int:
     return existante
 
 
+@tout_ou_rien
 def supprimer_facture(db: Base, facture_id: int) -> None:
     """Supprime la facture et son fichier. Les achats liés sont conservés. Un fichier qui contient aussi
     d'autres factures (plusieurs factures dans un même PDF) est gardé tant qu'une d'elles existe."""

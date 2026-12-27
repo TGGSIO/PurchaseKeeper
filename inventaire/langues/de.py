@@ -9,6 +9,11 @@ MOIS_COURTS = ["Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "
 JOURS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 
 TEXTES = {
+    "Ce dossier n'existe plus : son achat a été supprimé.": "Diese Reparatur gibt es nicht mehr: Der zugehörige Kauf wurde gelöscht.",
+    "fichier introuvable": "Datei nicht gefunden",
+    "il n'y a plus de place sur le disque": "kein Platz mehr auf dem Datenträger",
+    "accès refusé": "Zugriff verweigert",
+    "« {0} » n'a pas pu être lu ou copié ({1}). Rien n'a été enregistré.": "„{0}“ konnte nicht gelesen oder kopiert werden ({1}). Es wurde nichts gespeichert.",
     "mois": "Monate",
     "facultatif": "optional",
     "rabais": "Rabatt",
@@ -991,6 +996,9 @@ TEXTES = {
     "corrigé 2 fois par le modèle : vérifiez": "vom Modell 2-mal korrigiert: bitte prüfen",
     "n'apparaît pas": "steht nicht da",
     "Une erreur inattendue s'est produite ({0}). L'appli continue de fonctionner ; l'endroit du problème est noté dans {1}.": "Ein unerwarteter Fehler ist aufgetreten ({0}). Die App läuft weiter; die Stelle des Problems ist in {1} notiert.",
+    "Le dossier de vos données n'est pas accessible :\n{0}\n\nVos données ne sont pas perdues : branchez le disque, puis rouvrez l'appli.": "Ihr Datenordner ist nicht erreichbar:\n{0}\n\nIhre Daten sind nicht verloren: Schließen Sie das Laufwerk an und öffnen Sie die App erneut.",
+    "Utiliser le dossier habituel": "Standardordner verwenden",
+    "Vos derniers changements n'ont pas pu être enregistrés ({0}). Vérifiez qu'il reste de la place sur le disque. L'appli réessaie toute seule.": "Ihre letzten Änderungen konnten nicht gespeichert werden ({0}). Prüfen Sie, ob auf dem Laufwerk noch Platz ist. Die App versucht es von selbst erneut.",
     "Quitter": "Beenden",
     "La base de données ne peut pas être ouverte :\n{0}\n\nDossier : {1}\nUne copie récente se trouve dans le sous-dossier « sauvegardes ».": "Die Datenbank kann nicht geöffnet werden:\n{0}\n\nOrdner: {1}\nEine aktuelle Kopie liegt im Unterordner „sauvegardes“.",
     "Sauvegarde automatique du jour faite et vérifiée : elle est chiffrée et s'ouvre correctement.": "Automatische Sicherung von heute erstellt und geprüft: Sie ist verschlüsselt und lässt sich öffnen.",

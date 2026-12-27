@@ -378,9 +378,12 @@ def fusionner(a: Article, b: Article) -> Article:
                    a.categorie_id or b.categorie_id)
 
 
+SEPARATION_MAX = 200         # au-delà, c'est une faute de frappe dans la quantité : des milliers de lignes figeraient l'appli
+
+
 def separer(a: Article) -> list[Article]:
     """Une ligne de quantité N devient N lignes de quantité 1 au prix unitaire (la dernière absorbe les centimes)."""
-    if a.quantite <= 1:
+    if not 1 < a.quantite <= SEPARATION_MAX:
         return [a]
     unitaire = a.prix_unitaire
     lignes = []

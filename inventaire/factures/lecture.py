@@ -244,25 +244,28 @@ def lire_fichier(chemin: Path | str) -> Lecture:
         ocr = None
         try:
             for numero in range(nombre):
-                page = document[numero]
-                texte = ""
-                if est_pdf:
-                    try:
-                        page.remove_rotation()
-                    except Exception:  # noqa: BLE001
-                        pass
-                    texte = texte_page(page)
-                if sum(c.isalnum() for c in texte) >= MIN_CARACTERES:
-                    methodes.add("texte")
-                else:
-                    if ocr is None:
+                try:
+                    page = document[numero]
+                    texte = ""
+                    if est_pdf:
                         try:
-                            ocr = _Ocr()
-                        except RuntimeError as exc:
-                            avertissement = str(exc)
-                            break
-                    texte = _ocr_page(ocr, page, est_pdf)
-                    methodes.add("ocr")
+                            page.remove_rotation()
+                        except Exception:  # noqa: BLE001
+                            pass
+                        texte = texte_page(page)
+                    if sum(c.isalnum() for c in texte) >= MIN_CARACTERES:
+                        methodes.add("texte")
+                    else:
+                        if ocr is None:
+                            try:
+                                ocr = _Ocr()
+                            except RuntimeError as exc:
+                                avertissement = str(exc)
+                                break
+                        texte = _ocr_page(ocr, page, est_pdf)
+                        methodes.add("ocr")
+                except Exception as exc:  # noqa: BLE001 - page abîmée (téléchargement coupé) : on lit les autres
+                    texte, avertissement = "", tr("Fichier illisible : {0}", exc)
                 morceaux.append(texte.strip())
         finally:
             if ocr is not None:

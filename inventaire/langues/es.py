@@ -9,6 +9,11 @@ MOIS_COURTS = ["ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "
 JOURS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"]
 
 TEXTES = {
+    "Ce dossier n'existe plus : son achat a été supprimé.": "Esta reparación ya no existe: se eliminó su compra.",
+    "fichier introuvable": "archivo no encontrado",
+    "il n'y a plus de place sur le disque": "no queda espacio en el disco",
+    "accès refusé": "acceso denegado",
+    "« {0} » n'a pas pu être lu ou copié ({1}). Rien n'a été enregistré.": "«{0}» no se pudo leer o copiar ({1}). No se ha guardado nada.",
     "mois": "meses",
     "facultatif": "opcional",
     "rabais": "rebaja",
@@ -991,6 +996,9 @@ TEXTES = {
     "corrigé 2 fois par le modèle : vérifiez": "corregido 2 veces por el modelo: compruébalo",
     "n'apparaît pas": "no aparece",
     "Une erreur inattendue s'est produite ({0}). L'appli continue de fonctionner ; l'endroit du problème est noté dans {1}.": "Se ha producido un error inesperado ({0}). La aplicación sigue funcionando; el lugar del problema está anotado en {1}.",
+    "Le dossier de vos données n'est pas accessible :\n{0}\n\nVos données ne sont pas perdues : branchez le disque, puis rouvrez l'appli.": "No se puede acceder a la carpeta de tus datos:\n{0}\n\nTus datos no se han perdido: conecta el disco y vuelve a abrir la aplicación.",
+    "Utiliser le dossier habituel": "Usar la carpeta habitual",
+    "Vos derniers changements n'ont pas pu être enregistrés ({0}). Vérifiez qu'il reste de la place sur le disque. L'appli réessaie toute seule.": "No se han podido guardar los últimos cambios ({0}). Comprueba que queda espacio en el disco. La aplicación lo vuelve a intentar sola.",
     "Quitter": "Salir",
     "La base de données ne peut pas être ouverte :\n{0}\n\nDossier : {1}\nUne copie récente se trouve dans le sous-dossier « sauvegardes ».": "No se puede abrir la base de datos:\n{0}\n\nCarpeta: {1}\nHay una copia reciente en la subcarpeta «sauvegardes».",
     "Sauvegarde automatique du jour faite et vérifiée : elle est chiffrée et s'ouvre correctement.": "Copia automática del día hecha y comprobada: está cifrada y se abre correctamente.",

@@ -23,7 +23,8 @@ from PySide6.QtGui import QColor, QFontMetricsF, QKeySequence, QPainter, QPainte
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from . import mouvement, theme
-from .controles import Bouton, BoutonIcone, Fond, Icone, dessiner_ombre, ecrire, flouter, peintre, rond
+from .controles import (Bouton, BoutonIcone, Flottant, Fond, Icone, dessiner_ombre, ecrire, elements, flouter, peintre,
+                        rond)
 from ..langues import defaire, revenir, tr
 
 _hote: "Hote | None" = None
@@ -565,12 +566,16 @@ class Hote:
         self.afficher()
 
     def afficher(self) -> None:
+        if Flottant.en_cours is not None:       # menu ou calendrier : il part avec la fiche ou la page qu'il complète
+            Flottant.en_cours.fermer()
         dessus = self.dessus()
         for p in self.panneaux:
             p.setVisible(p is dessus)
         self.zone.voile.setVisible(dessus is not None and dessus.mode == "lateral")
         self.zone.voile.avancer(1.0)
         self.zone.voile.raise_()
+        for toast in self.zone.toasts.findChildren(Toast):
+            toast._derriere = QPixmap()              # ce qu'il y a derrière a changé : flou à refaire
         self.placer()
         if dessus is not None:
             dessus.raise_()
@@ -610,8 +615,7 @@ class Hote:
         feuille ouverte garde son titre et ses boutons libres : les messages passent alors à gauche, au-dessus de sa
         barre de boutons s'ils la touchent."""
         zone, disposition = self.zone, self.zone.toasts.layout()
-        messages = [disposition.itemAt(i).widget() for i in range(disposition.count())]
-        messages = [m for m in messages if m is not None and not m.isHidden()]
+        messages = [m for m in elements(disposition) if not m.isHidden()]
         if not messages:
             return
         large = max(m.largeur(zone.width() - 40) for m in messages)
@@ -685,7 +689,7 @@ class Hote:
         toast = Toast(self.zone.toasts, texte, niveau, action, duree, self._toast_ferme)
         self.zone.toasts.layout().addWidget(toast)
         while self.zone.toasts.layout().count() > 4:          # 4 messages au plus à l'écran
-            ancien = self.zone.toasts.layout().itemAt(0).widget()
+            ancien = elements(self.zone.toasts.layout())[0]
             ancien.fermer()
             self.zone.toasts.layout().removeWidget(ancien)
         self.zone.toasts.show()
@@ -698,8 +702,7 @@ class Hote:
         QTimer.singleShot(0, self._ranger_toasts)
 
     def _ranger_toasts(self) -> None:
-        visibles = [self.zone.toasts.layout().itemAt(i).widget() for i in range(self.zone.toasts.layout().count())]
-        if not any(w is not None and w.isVisible() for w in visibles):
+        if not any(w.isVisible() for w in elements(self.zone.toasts.layout())):
             self.zone.toasts.hide()
         self.placer()
 
@@ -745,9 +748,7 @@ class Hote:
         self.zone.bandeaux.show()
 
     def bandeau_retire(self) -> None:
-        disposition = self.zone.bandeaux.layout()
-        if not any(disposition.itemAt(i).widget() and disposition.itemAt(i).widget().isVisible()
-                   for i in range(disposition.count())):
+        if not any(w.isVisible() for w in elements(self.zone.bandeaux.layout())):
             self.zone.bandeaux.hide()
 
 
@@ -765,7 +766,8 @@ def supprimer_avec_annulation(db, texte: str, action, quand_fini=None, duree: in
     db.cx.backup(instantane)
     corbeille.commencer()
     try:
-        action()
+        with db.ensemble():
+            action()
     finally:
         fichiers = corbeille.terminer()
     apres = db.cx.total_changes          # toute écriture ultérieure rend l'annulation impossible

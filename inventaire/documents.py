@@ -9,11 +9,12 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import achats, chemins
-from .base import Base, maintenant
+from .base import Base, maintenant, tout_ou_rien
 
 EXTENSIONS = (".pdf", ".jpg", ".jpeg", ".png")
 
 
+@tout_ou_rien
 def ajouter(db: Base, achat_id: int, source: Path) -> int:
     relatif = achats.copier_fichier(Path(source), "pieces", f"doc{achat_id}")
     return db.inserer("documents", {"achat_id": achat_id, "fichier": relatif, "nom_original": Path(source).name,
@@ -24,6 +25,7 @@ def lister(db: Base, achat_id: int) -> list:
     return db.tous("SELECT * FROM documents WHERE achat_id = ? ORDER BY id", (achat_id,))
 
 
+@tout_ou_rien
 def supprimer(db: Base, document_id: int) -> None:
     document = db.lire("documents", document_id)
     if document:

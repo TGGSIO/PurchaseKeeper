@@ -6,7 +6,7 @@ from datetime import date
 from pathlib import Path
 
 from . import achats
-from .base import Base, maintenant
+from .base import Base, maintenant, tout_ou_rien
 from .outils import date_fr
 from .langues import donnee, tr
 
@@ -18,6 +18,7 @@ def _historique(db: Base, dossier_id: int, texte: str) -> None:
     db.inserer("sav_historique", {"dossier_id": dossier_id, "date": maintenant(), "texte": texte})
 
 
+@tout_ou_rien
 def creer(db: Base, achat_id: int, date_panne: str | None, description: str) -> int:
     dossier_id = db.inserer("sav_dossiers", {
         "achat_id": achat_id, "date_panne": date_panne, "description": description.strip(),
@@ -26,6 +27,7 @@ def creer(db: Base, achat_id: int, date_panne: str | None, description: str) -> 
     return dossier_id
 
 
+@tout_ou_rien
 def modifier(db: Base, dossier_id: int, donnees: dict) -> None:
     """Met à jour le dossier ; un changement de statut est noté dans l'historique."""
     avant = db.lire("sav_dossiers", dossier_id)
@@ -45,6 +47,7 @@ def ajouter_note(db: Base, dossier_id: int, texte: str) -> None:
         _historique(db, dossier_id, texte.strip())
 
 
+@tout_ou_rien
 def ajouter_piece(db: Base, dossier_id: int, source: Path) -> int:
     relatif = achats.copier_fichier(source, "pieces", f"sav{dossier_id}")
     _historique(db, dossier_id, tr("Pièce jointe ajoutée : {0}", Path(source).name))
@@ -52,6 +55,7 @@ def ajouter_piece(db: Base, dossier_id: int, source: Path) -> int:
                                      "nom_original": Path(source).name})
 
 
+@tout_ou_rien
 def supprimer_piece(db: Base, piece_id: int) -> None:
     piece = db.lire("sav_pieces", piece_id)
     if piece:
@@ -61,6 +65,7 @@ def supprimer_piece(db: Base, piece_id: int) -> None:
         db.supprimer("sav_pieces", piece_id)
 
 
+@tout_ou_rien
 def supprimer(db: Base, dossier_id: int) -> None:
     for piece in db.tous("SELECT fichier FROM sav_pieces WHERE dossier_id = ?", (dossier_id,)):
         achats._effacer(piece["fichier"])

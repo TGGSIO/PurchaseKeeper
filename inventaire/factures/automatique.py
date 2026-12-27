@@ -15,7 +15,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from .. import achats, chemins, suggestions
-from ..base import Base, maintenant
+from ..base import Base, maintenant, tout_ou_rien
 from ..ia import controles
 from ..outils import euro, pluriel
 from . import commandes, enregistrement
@@ -169,6 +169,7 @@ def chiffres_absents(doc: Document) -> list[float]:
     return absents
 
 
+@tout_ou_rien
 def creer_documents(db: Base, chemin: Path, documents: list[Document], nom_fichier: str = "",
                     ignores: list[str] | None = None, pieces_jointes: list[Path] | None = None) -> dict:
     """Crée tout à partir des documents verts d'un fichier (doublons déjà écartés) et note la création dans
@@ -197,7 +198,7 @@ def creer_documents(db: Base, chemin: Path, documents: list[Document], nom_fichi
         resume += f" — {pluriel(len(ignores), 'doublon ignoré', 'doublons ignorés')}"
     ident = db.inserer("creations_auto", {
         "date": maintenant(), "fichier": nom_fichier or Path(chemin).name, "facture_id": r.facture_id,
-        "achats": json.dumps(r.achat_ids), "colis_id": r.colis_id, "magasin_id": r.magasin_id,
+        "achats": json.dumps(r.achat_ids), "colis_id": r.colis_id if r.colis_cree else None, "magasin_id": r.magasin_id,
         "magasin_cree": 0 if magasin_existait else 1, "resume": resume, "statut": "créé",
         "factures": json.dumps(r.facture_ids), "commandes": json.dumps(r.commandes_creees),
         "retours": json.dumps({str(k): v for k, v in r.retours.items()}, ensure_ascii=False)})
@@ -227,6 +228,7 @@ def saisie_automatique(db: Base, chemin: Path, extraction: Extraction) -> Saisie
         suivre_colis=True, texte=e.texte)
 
 
+@tout_ou_rien
 def creer(db: Base, chemin: Path, extraction: Extraction, nom_fichier: str = "") -> dict:
     """Crée tout à partir d'une facture verte et note la création dans l'historique. Renvoie la création."""
     magasin_existait = bool(extraction.magasin.strip()) and db.id_magasin(extraction.magasin, creer=False) is not None
@@ -234,7 +236,8 @@ def creer(db: Base, chemin: Path, extraction: Extraction, nom_fichier: str = "")
     resume = f"{extraction.magasin}, {euro(extraction.total)}"
     ident = db.inserer("creations_auto", {
         "date": maintenant(), "fichier": nom_fichier or Path(chemin).name, "facture_id": resultat.facture_id,
-        "achats": json.dumps(resultat.achat_ids), "colis_id": resultat.colis_id, "magasin_id": resultat.magasin_id,
+        "achats": json.dumps(resultat.achat_ids),
+        "colis_id": resultat.colis_id if resultat.colis_cree else None, "magasin_id": resultat.magasin_id,
         "magasin_cree": 0 if magasin_existait else 1, "resume": resume, "statut": "créé"})
     return {"id": ident, "resume": resume, "achat_ids": resultat.achat_ids, "facture_id": resultat.facture_id,
             "colis_id": resultat.colis_id}
@@ -252,6 +255,7 @@ def creation_de_l_achat(db: Base, achat_id: int):
     return None
 
 
+@tout_ou_rien
 def annuler(db: Base, creation_id: int) -> bool:
     """Défait une création automatique : achats, facture (et son fichier), colis, magasin s'il avait été
     créé pour l'occasion et ne sert plus. La ligne d'historique est gardée, marquée « annulé »."""
@@ -278,6 +282,7 @@ def annuler(db: Base, creation_id: int) -> bool:
 
 # --- File « À vérifier » ------------------------------------------------------------------
 
+@tout_ou_rien
 def mettre_en_attente(db: Base, chemin: Path, lu: Lecture, empreinte: str, raisons: list[tuple[str, str]],
                       nom_original: str = "", joints: list[Path] | None = None) -> int:
     """Garde une copie du fichier et ce qui a été lu, pour vérifier plus tard (même après redémarrage)."""
@@ -316,6 +321,7 @@ def joints_attente(attente) -> list[Path]:
         if "fichiers_joints" in attente.keys() else []
 
 
+@tout_ou_rien
 def retirer_attente(db: Base, attente_id: int) -> None:
     attente = db.lire("factures_attente", attente_id)
     if attente:

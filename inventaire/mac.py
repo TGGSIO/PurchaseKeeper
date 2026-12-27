@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import ctypes
 import os
-import plistlib
 import re
 import subprocess
 import sys
@@ -59,6 +58,7 @@ def lancer_a_l_ouverture(actif: bool, commande: list[str]) -> None:
     if not actif:
         fichier.unlink(missing_ok=True)
         return
+    import plistlib
     contenu = plistlib.dumps({"Label": AGENT, "ProgramArguments": commande, "RunAtLoad": True,
                               "ProcessType": "Background"})
     if not fichier.is_file() or fichier.read_bytes() != contenu:
@@ -125,6 +125,7 @@ def _numero(infos: dict) -> int | None:
 
 def disque_physique(dossier: Path) -> int | None:
     """Deux partitions d'un même disque ont le même numéro."""
+    import plistlib
     try:
         sortie = subprocess.run(["diskutil", "info", "-plist", str(racine(dossier))], capture_output=True, timeout=20)
         return _numero(plistlib.loads(sortie.stdout))

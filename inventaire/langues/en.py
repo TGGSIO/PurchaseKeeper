@@ -9,6 +9,11 @@ MOIS_COURTS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "O
 JOURS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 TEXTES = {
+    "Ce dossier n'existe plus : son achat a été supprimé.": "This repair file no longer exists: its purchase was deleted.",
+    "fichier introuvable": "file not found",
+    "il n'y a plus de place sur le disque": "there is no space left on the disk",
+    "accès refusé": "access denied",
+    "« {0} » n'a pas pu être lu ou copié ({1}). Rien n'a été enregistré.": "“{0}” could not be read or copied ({1}). Nothing was saved.",
     "mois": "months",
     "facultatif": "optional",
     "rabais": "discount",
@@ -1140,6 +1145,9 @@ TEXTES = {
     "n'apparaît pas": "is not there",
     "Une erreur inattendue s'est produite ({0}). L'appli continue de fonctionner ; l'endroit du problème est noté dans {1}.":
         "An unexpected error occurred ({0}). The app keeps working; the place of the problem is noted in {1}.",
+    "Le dossier de vos données n'est pas accessible :\n{0}\n\nVos données ne sont pas perdues : branchez le disque, puis rouvrez l'appli.": "Your data folder cannot be reached:\n{0}\n\nYour data is not lost: plug in the disk, then reopen the app.",
+    "Utiliser le dossier habituel": "Use the default folder",
+    "Vos derniers changements n'ont pas pu être enregistrés ({0}). Vérifiez qu'il reste de la place sur le disque. L'appli réessaie toute seule.": "Your latest changes could not be saved ({0}). Check that there is space left on the disk. The app keeps trying on its own.",
     "Quitter": "Quit",
     "La base de données ne peut pas être ouverte :\n{0}\n\nDossier : {1}\nUne copie récente se trouve dans le sous-dossier « sauvegardes ».":
         "The database cannot be opened:\n{0}\n\nFolder: {1}\nA recent copy is in the “sauvegardes” subfolder.",
