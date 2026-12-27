@@ -46,7 +46,9 @@ import datetime, json, sys
 json.dump({"alerte_garantie": 30, "garanties_fins": [str(datetime.date.today() + datetime.timedelta(days=5))]}, open(sys.argv[1], "w"))
 P
 "$PROG" --alerte; ok $? "alerte lancée"
-sleep 2; screencapture -x "$SORTIE/alerte.png"
+for i in 1 2 3; do screencapture -x "$SORTIE/alerte_$i.png"; sleep 1.5; done
+log show --last 1m --style compact --predicate 'process == "usernoted" OR process == "NotificationCenter" OR process == "osascript"' \
+  > "$SORTIE/notification.txt" 2>&1
 grep -q alertes_faites "$INVENTAIRE_DOSSIER/config.json"; ok $? "alerte donnée une fois"
 
 cat "$BOITE"/*/journal.log 2>/dev/null && ok 1 "journal sans erreur" || ok 0 "journal sans erreur"

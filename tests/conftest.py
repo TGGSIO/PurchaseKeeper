@@ -22,6 +22,13 @@ def coffre_de_test():
 
 
 @pytest.fixture
+def comme_windows(monkeypatch):
+    """Essaie la partie Windows de l'appli, même sur un Mac (la partie Mac a ses propres tests : test_mac.py)."""
+    from inventaire import mac
+    monkeypatch.setattr(mac, "ICI", False)
+
+
+@pytest.fixture
 def dossier(tmp_path, monkeypatch) -> Path:
     """Dossier de données vide et isolé."""
     monkeypatch.setenv(chemins.VAR_DOSSIER_TEST, str(tmp_path / "donnees"))

@@ -52,7 +52,7 @@ class FauxGitHub:
 
 
 @pytest.fixture
-def github(dossier, monkeypatch):
+def github(dossier, monkeypatch, comme_windows):
     faux = FauxGitHub()
     monkeypatch.setenv(maj.VAR_ESSAI, faux.adresse)
     yield faux

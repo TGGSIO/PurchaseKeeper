@@ -139,7 +139,7 @@ def test_langue_choisie_puis_langue_de_windows(monkeypatch, tmp_path):
         langues.choisir("fr")
 
 
-def test_langue_de_windows_connue_ou_anglais(monkeypatch):
+def test_langue_de_windows_connue_ou_anglais(monkeypatch, comme_windows):
     class Noyau:
         numero = 0
         def GetUserDefaultUILanguage(self):                  # noqa: N802
@@ -151,7 +151,7 @@ def test_langue_de_windows_connue_ou_anglais(monkeypatch):
         assert langues.langue_de_windows() == code
 
 
-def test_ancien_dossier_des_donnees_garde(monkeypatch, tmp_path):
+def test_ancien_dossier_des_donnees_garde(monkeypatch, tmp_path, comme_windows):
     from inventaire import chemins
     monkeypatch.delenv(chemins.VAR_DOSSIER_TEST, raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))

@@ -15,6 +15,7 @@ from inventaire import chemins, copie_disque as copie, echanges, regles, securit
 
 JOUR = date(2027, 1, 10)
 MDP = "Mot de passe d'essai 42 !"
+SUR_WINDOWS = pytest.mark.skipif(sys.platform != "win32", reason="demande Windows")
 
 
 @pytest.fixture
@@ -103,6 +104,7 @@ def test_une_fois_par_semaine(dossier, disque):
     assert not copie.a_faire() and "copie_dossier" not in chemins.lire_config()
 
 
+@SUR_WINDOWS
 def test_disque_reconnu_a_son_numero(dossier, disque, monkeypatch):
     copie.definir(disque)
     assert copie.trouver() == disque
@@ -175,6 +177,7 @@ def test_textes():
     assert alerte.texte(_fins(3, 9), JOUR)[0] == "2 garanties se terminent bientôt"
 
 
+@SUR_WINDOWS
 def test_les_essais_ne_touchent_pas_au_demarrage_de_windows(dossier, monkeypatch):
     import winreg
     monkeypatch.setattr(winreg, "CreateKey", lambda *_: pytest.fail("registre modifié"))
@@ -195,7 +198,7 @@ def test_l_appli_redit_ce_que_windows_a_annonce(dossier):
 
 
 @pytest.fixture
-def barre(dossier, monkeypatch):
+def barre(dossier, monkeypatch, comme_windows):
     """Fausse zone de notification : (messages montrés, suite des états « visible », lancements de l'appli)."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6 import QtCore, QtWidgets

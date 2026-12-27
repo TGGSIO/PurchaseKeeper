@@ -169,7 +169,8 @@ EXEMPLES_CAPTURES = [
     ("8b_aliexpress_capture_paiement.png", CAPTURE_ALIEXPRESS_PAIEMENT),
 ]
 
-POLICE = r"C:\Windows\Fonts\arial.ttf"
+ARIAL = (r"C:\Windows\Fonts\arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf")      # Windows, Mac
+POLICE = next((p for p in ARIAL if Path(p).is_file()), ARIAL[0])
 
 
 def capture_png(chemin: Path, texte: str) -> Path:
