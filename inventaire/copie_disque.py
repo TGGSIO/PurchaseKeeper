@@ -13,7 +13,7 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from . import chemins, echanges, securite
+from . import chemins, echanges, mac, securite
 
 INTERVALLE = timedelta(days=7)
 RETARD = timedelta(days=21)                       # au-delà, on demande de brancher le disque
@@ -25,11 +25,13 @@ PROVISOIRE = "PurchaseKeeper_en_cours.zip"
 # --- Disques --------------------------------------------------------------------------------
 
 def _racine(dossier: Path) -> str:
-    return Path(dossier).anchor
+    return str(mac.racine(dossier)) if mac.ICI else Path(dossier).anchor
 
 
-def numero_volume(dossier: Path) -> int | None:
+def numero_volume(dossier: Path) -> int | str | None:
     """Numéro du disque (donné au formatage), ou None s'il n'est pas branché ou n'en a pas."""
+    if mac.ICI:
+        return mac.identifiant_volume(dossier)
     numero = ctypes.c_uint32()
     try:
         ok = ctypes.windll.kernel32.GetVolumeInformationW(_racine(dossier), None, 0, ctypes.byref(numero), None, None,
@@ -40,12 +42,16 @@ def numero_volume(dossier: Path) -> int | None:
 
 
 def _racines() -> list[str]:
+    if mac.ICI:
+        return [str(d) for d in mac.racines()]
     masque = ctypes.windll.kernel32.GetLogicalDrives()
     return [f"{chr(65 + i)}:\\" for i in range(2, 26) if masque >> i & 1]       # sans A: et B: (disquettes)
 
 
 def _disque_physique(dossier: Path) -> int | None:
     """Numéro du disque matériel : deux partitions d'un même disque ont le même."""
+    if mac.ICI:
+        return mac.disque_physique(dossier)
     lettre = Path(dossier).drive
     if not re.fullmatch(r"[A-Za-z]:", lettre):
         return None
@@ -115,7 +121,7 @@ def trouver() -> Path | None:
     if dossier.drive.startswith("\\\\"):
         return None
     for racine in _racines():
-        ailleurs = Path(racine) / dossier.relative_to(dossier.anchor)
+        ailleurs = Path(racine) / dossier.relative_to(_racine(dossier))
         if numero_volume(Path(racine)) == numero and ailleurs.is_dir():
             return ailleurs
     return None

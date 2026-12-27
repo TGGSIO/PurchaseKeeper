@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import date, datetime
+from functools import lru_cache
 
 from . import langues
 
@@ -13,11 +14,8 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
 MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août",
                "sept.", "oct.", "nov.", "déc."]
 JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
-if langues.anglais():
-    MOIS = ["January", "February", "March", "April", "May", "June", "July", "August",
-            "September", "October", "November", "December"]
-    MOIS_COURTS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    JOURS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+if langues.module is not None:
+    MOIS, MOIS_COURTS, JOURS = langues.module.MOIS, langues.module.MOIS_COURTS, langues.module.JOURS
 
 _MOIS_TEXTE = {
     "janvier": 1, "janv": 1, "jan": 1, "fevrier": 2, "fevr": 2, "fev": 2, "mars": 3, "avril": 4, "avr": 4,
@@ -32,24 +30,27 @@ _MOIS_TEXTE = {
 
 def sans_accents(texte: str) -> str:
     """Minuscules sans accents, pour comparer et chercher."""
-    decompose = unicodedata.normalize("NFKD", texte or "")
+    if not texte or texte.isascii():
+        return (texte or "").lower()
+    decompose = unicodedata.normalize("NFKD", texte)
     return "".join(c for c in decompose if not unicodedata.combining(c)).lower()
 
 
 def euro(montant: float | None, decimales: bool = True) -> str:
-    """1234.5 -> « 1 234,50 € », ou « €1,234.50 » en anglais."""
+    """1234.5 -> « 1 234,50 € », « €1,234.50 » en anglais, « 1.234,50 € » en espagnol, allemand et italien."""
     if montant is None:
         return "—"
     texte = f"{montant:,.2f}" if decimales else f"{montant:,.0f}"
     if langues.anglais():
         return "−€" + texte[1:] if texte.startswith("-") else "€" + texte
-    return texte.replace(",", " ").replace(".", ",") + " €"
+    milliers = " " if langues.langue == "fr" else "."
+    return texte.replace(",", " ").replace(".", ",").replace(" ", milliers) + " €"
 
 
 def pourcent(valeur: float | None) -> str:
     if valeur is None:
         return "—"
-    unite = "%" if langues.anglais() else "\u00a0%"
+    unite = "%" if langues.langue in ("en", "it") else "\u00a0%"
     return f"{valeur:+.0f}{unite}".replace("-", "−")
 
 
@@ -78,7 +79,7 @@ def iso(d: date | None) -> str | None:
 
 def date_fr(valeur) -> str:
     d = en_date(valeur)
-    return d.strftime("%d/%m/%Y") if d else "—"
+    return f"{d.day:02}/{d.month:02}/{d.year:04}" if d else "—"
 
 
 def date_longue(valeur) -> str:
@@ -142,6 +143,7 @@ def trouver_dates(texte: str) -> list[tuple[int, date]]:
     return uniques
 
 
+@lru_cache(maxsize=8192)
 def lire_date(texte: str) -> date | None:
     dates = trouver_dates(texte or "")
     return dates[0][1] if dates else None
@@ -187,16 +189,19 @@ def lire_montant(texte) -> float | None:
 
 
 def lire_saisie(texte) -> float | None:
-    """Montant tapé dans l'appli : en anglais, « 1,234 » veut dire mille deux cent trente-quatre."""
-    if langues.anglais() and isinstance(texte, str) and re.search(r"\d,\d{3}(?!\d)", texte):
-        texte = re.sub(r",(?=\d{3}(?!\d))", "", texte)
+    """Montant tapé dans l'appli : mille deux cent trente-quatre s'écrit « 1,234 » en anglais et « 1.234 » en
+    espagnol, en allemand et en italien."""
+    if langues.langue != "fr" and isinstance(texte, str):
+        s = re.escape(langues.milliers())
+        texte = re.sub(rf"(?<![\d.,])[1-9]\d{{0,2}}(?:{s}\d{{3}})+(?!\d)",
+                       lambda m: m.group().replace(langues.milliers(), ""), texte)
     return lire_montant(texte)
 
 
 def pluriel(nombre: int, mot: str, mot_pluriel: str | None = None) -> str:
-    anglais = langues.mots(mot)
-    if anglais:
-        return f"{nombre} {anglais[0 if abs(nombre) == 1 else 1]}"
+    traduit = langues.mots(mot)
+    if traduit:
+        return f"{nombre} {traduit[0 if abs(nombre) == 1 else 1]}"
     if abs(nombre) > 1:
         return f"{nombre} {mot_pluriel or mot + 's'}"
     return f"{nombre} {mot}"

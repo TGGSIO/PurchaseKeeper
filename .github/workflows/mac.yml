@@ -1,0 +1,39 @@
+# Fabrique et essaie l'appli Mac sur les Mac de GitHub. À la demande : onglet Actions, « Mac », Run workflow.
+name: Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {nom: Apple, os: macos-15}
+          - {nom: Apple-26, os: macos-26}
+          - {nom: Intel, os: macos-15-intel}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.14"}
+      - name: Fabriquer l'appli et l'image disque
+        run: bash construire_mac.sh
+      - name: L'appli fabriquée marche
+        run: bash outils/essai_mac.sh captures
+      - name: Tests
+        if: always()
+        run: QT_QPA_PLATFORM=offscreen python -m pytest tests -q -p no:cacheprovider
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: Mac-${{ matrix.nom }}
+          path: |
+            dist/*.dmg
+            captures/

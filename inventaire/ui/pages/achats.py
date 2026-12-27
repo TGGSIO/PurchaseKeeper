@@ -16,7 +16,7 @@ from ..composants import (Cel, ChampChoix, Liste, Page, bouton, carte_liste, cel
 from ..controles import ChampRecherche, Entree, MenuFlou, Segments
 from ..dialogues import (DialoguePanne, choix_categories, choix_magasins, dupliquer_achat, modifier_achat,
                          supprimer_achat)
-from ..etiquettes import GrilleEtiquettes, rendu_achat
+from ..etiquettes import GrilleEtiquettes, Rendus
 from ..illustrations import EcranVide
 from ...langues import donnee, tr
 
@@ -70,6 +70,7 @@ class PageAchats(Page):
         self.vide = EcranVide("achats", "")
         for vue in (self.carte, self.grille, self.vide):
             self.disposition.addWidget(vue)
+            vue.hide()                         # `_montrer` choisit laquelle, une fois les achats connus
         self._lignes: list = []
         self.ctx.ouvrir_achat.connect(self.modifier)
         self.vue = "liste"
@@ -149,7 +150,7 @@ class PageAchats(Page):
                 Cel(nom, a["nom"].lower()), donnee(a["categorie"]), a["magasin"] or "", cel_date(a["date_achat"]),
                 cel_euro(a["prix_ttc"]), cellule_garantie]))
         self._lignes = lignes
-        self.tableau.remplir(contenu, {a["id"]: rendu_achat(a) for a in lignes})
+        self.tableau.remplir(contenu, Rendus(lignes))
         self._remplir_grille()
         total = sum(a["prix_ttc"] or 0 for a in lignes)
         self.resume.setText(tr("{0}, total {1}", pluriel(len(lignes), 'achat'), euro(total)) if lignes else "")

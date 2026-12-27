@@ -16,7 +16,7 @@ from PySide6.QtCore import QRectF, QUrl, Qt, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication, QKeySequence, QPen, QPixmap, QShortcut
 from PySide6.QtWidgets import QLabel, QScrollArea, QWidget
 
-from .. import chemins, securite
+from .. import chemins, mac, securite
 from ..factures import lecture
 from . import theme
 from .composants import bouton, colonne, etiquette, rangee
@@ -61,7 +61,10 @@ def ouvrir_dans_windows(chemin: Path) -> bool:
 def afficher_dans_le_dossier(chemin: Path) -> None:
     chemin = securite.fichier_clair(chemin)
     try:
-        subprocess.Popen(["explorer", f"/select,{chemin}"])
+        if mac.ICI:
+            mac.afficher_dans_le_finder(chemin)
+        else:
+            subprocess.Popen(["explorer", f"/select,{chemin}"])
     except OSError:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(chemin.parent)))
 

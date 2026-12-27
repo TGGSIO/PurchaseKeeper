@@ -86,6 +86,7 @@ class Panneau(Fond):
     accepted = Signal()
     rejected = Signal()
     mode = "lateral"                  # « lateral » ou « page »
+    passager = False                  # simple question (choix d'un fichier) : fermée quand on change de page
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__()
@@ -321,7 +322,8 @@ class Toast(QFrame):
         boutons.setContentsMargins(0, 0, 6, 0)
         boutons.addStretch(1)
         for libelle, rappel in liste:
-            b = _bouton(libelle, lambda r=rappel: (r(), self.fermer()))
+            # Fermé d'abord : l'action peut ouvrir une fiche, que le message ne doit pas recouvrir.
+            b = _bouton(libelle, lambda r=rappel: (self.fermer(), r()))
             b.setProperty("court", True)
             b.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
             self.actions[libelle] = b
@@ -533,6 +535,9 @@ class Hote:
             p.scale(0.985 + 0.015 * k, 0.985 + 0.015 * k)
             p.translate(-place.center())
             dessiner_ombre(p, place, RAYON_PANNEAU, 40, 80 if theme.sombre() else 50, 14)
+            forme = QPainterPath()
+            forme.addRoundedRect(place, RAYON_PANNEAU, RAYON_PANNEAU)
+            p.setClipPath(forme)                         # coins ronds dès la première image
             p.drawPixmap(place.topLeft(), image)
         mouvement.transition(self.zone, mouvement.OUVRIR, dessin)
 
@@ -555,6 +560,8 @@ class Hote:
 
     def changer_page(self, nom: str) -> None:
         self.page_courante = nom
+        for p in [p for p in self.panneaux if p.passager and p.page != nom]:
+            p.reject()
         self.afficher()
 
     def afficher(self) -> None:
@@ -705,6 +712,8 @@ class Hote:
             self.barre.repondre(False)
         try:
             for p in list(self.panneaux):
+                if hasattr(p, "retour_demande"):
+                    p.retour_demande = True            # facture en cours de vérification : elle reste dans la file
                 p.reject()
         finally:
             self._sans_animation = False

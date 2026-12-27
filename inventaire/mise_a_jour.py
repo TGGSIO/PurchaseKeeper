@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import platform
 import re
 import sys
 import time
@@ -20,7 +21,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import VERSION, chemins
+from . import VERSION, chemins, mac
 
 DEPOT = "TGGSIO/PurchaseKeeper"
 SILENCE = 7 * 86400                               # « Plus tard » : une semaine sans reparler de cette version
@@ -66,6 +67,10 @@ def chercher() -> Nouveaute | None:
     if not re.fullmatch(r"\d+(\.\d+){1,3}", version) or nombres(version) <= nombres(VERSION):
         return None
     page = f"{site}/{DEPOT}/releases/tag/v{version}"
+    if mac.ICI:                                   # l'appli Mac se remplace à la main ; et seulement si elle existe
+        fin = f"_Mac_{'Apple' if platform.machine() == 'arm64' else 'Intel'}.dmg"
+        existe = any(str(f.get("name", "")).endswith(fin) for f in publiee.get("assets", []))
+        return Nouveaute(version, page) if existe else None
     for f in publiee.get("assets", []):
         adresse, empreinte = str(f.get("browser_download_url", "")), str(f.get("digest") or "")
         if (f.get("name") == "PurchaseKeeper.exe" and adresse.startswith(f"{site}/{DEPOT}/releases/download/")

@@ -215,6 +215,17 @@ def flouter(image: QPixmap, force: int = 14) -> QPixmap:
 _CLAVIER = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason, Qt.FocusReason.ShortcutFocusReason)
 
 
+class Geste:
+    """Dernier geste reçu par l'appli, tenu à jour par `Inactivite` (fenetre.py)."""
+    souris = False
+
+
+def au_clavier(evenement) -> bool:
+    """Faut-il montrer le contour ? Quand le champ actif disparaît, Qt passe au suivant comme avec Tab : après un
+    clic, le contour n'a rien à faire là."""
+    return evenement.reason() in _CLAVIER and not Geste.souris
+
+
 class Bouton(QPushButton):
     """Bouton de l'appli : il se tasse un peu quand on appuie, et montre son contour seulement au clavier."""
 
@@ -231,7 +242,7 @@ class Bouton(QPushButton):
             self.style().polish(self)
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._contour(evenement.reason() in _CLAVIER)
+        self._contour(au_clavier(evenement))
         super().focusInEvent(evenement)
 
     def focusOutEvent(self, evenement):                 # noqa: N802
@@ -291,7 +302,7 @@ class BoutonIcone(QAbstractButton):
             self.clicked.connect(lambda _=False: action())
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._clavier = evenement.reason() in _CLAVIER
+        self._clavier = au_clavier(evenement)
         super().focusInEvent(evenement)
 
     def focusOutEvent(self, evenement):                 # noqa: N802
@@ -319,6 +330,33 @@ class BoutonIcone(QAbstractButton):
         teinte = "desactive" if not self.isEnabled() else "texte" if survol else self.teinte
         dessiner_icone(p, self.icone, (self.width() - self.taille) / 2, (self.height() - self.taille) / 2, self.taille,
                        teinte, self.epaisseur)
+        p.end()
+
+
+class BoutonCode(BoutonIcone):
+    """Petit bouton de choix : un code court (« FR ») et un double chevron. Le nom complet est dans la bulle."""
+
+    def __init__(self, code: str, nom: str, action):
+        super().__init__("choix", code, action, taille=13, epaisseur=1.7)
+        self.setToolTip(nom)
+        self.setAccessibleName(nom)
+        self._fonte = theme.police(13)
+        self._large = QFontMetricsF(self._fonte).horizontalAdvance(code)
+        self.setFixedSize(round(12 + self._large + 6 + self.taille + 8), 36)
+
+    def paintEvent(self, _):                            # noqa: N802
+        p = peintre(self)
+        r, survol = QRectF(self.rect()), self.underMouse()
+        if self.isDown():
+            r = r.adjusted(0.5, 0.5, -0.5, -0.5)
+        if survol:
+            rond(p, r, 9, "remplissage")
+        if self._clavier:
+            anneau(p, r, 9)
+        teinte = "texte" if survol else "secondaire"
+        ecrire(p, QRectF(12, 0, self._large + 1, self.height()), self.text(), self._fonte, teinte)
+        dessiner_icone(p, self.icone, 12 + self._large + 6, (self.height() - self.taille) / 2, self.taille, teinte,
+                       self.epaisseur)
         p.end()
 
 
@@ -381,7 +419,7 @@ class Interrupteur(QCheckBox):
         return self.rect().contains(point)
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._clavier = evenement.reason() in _CLAVIER
+        self._clavier = au_clavier(evenement)
         super().focusInEvent(evenement)
 
     def paintEvent(self, _):                            # noqa: N802
@@ -430,7 +468,7 @@ class _Segment(QAbstractButton):
         return QSize(48, 28)
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._clavier = evenement.reason() in _CLAVIER
+        self._clavier = au_clavier(evenement)
         super().focusInEvent(evenement)
 
     def paintEvent(self, _):                            # noqa: N802
@@ -635,12 +673,13 @@ class Flottant(QWidget):
         largeur = min(largeur, self.width() - 2 * marge)
         dessous, dessus = self.height() - marge - a.bottom() - 6, a.top() - 6 - marge
         self._haut = dessous < min(hauteur, self.minimum) and dessus > dessous
+        voulue = min(hauteur, self.minimum)
         hauteur = min(hauteur, max(dessus if self._haut else dessous, 80))
         x = a.right() - largeur + 1 if self._a_droite else a.left()
         x = max(marge, min(x, self.width() - marge - largeur))
         y = a.top() - 5 - hauteur if self._haut else a.bottom() + 6
-        if self.minimum > hauteur:                      # ne peut pas défiler (calendrier) : décalé, mais entier
-            hauteur = min(self.minimum, self.height() - 2 * marge)
+        if voulue > hauteur:                            # trop peu de place (ou calendrier) : décalé, mais entier
+            hauteur = min(voulue, self.height() - 2 * marge)
             y = min(y, self.height() - marge - hauteur)
         self.boite = QRect(x, max(marge, y), largeur, hauteur)
 
@@ -1153,7 +1192,7 @@ class _TeteRepli(QAbstractButton):
         return QSize(round(QFontMetricsF(theme.police(14, 500)).horizontalAdvance(self.text())) + 44, 34)
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._clavier = evenement.reason() in _CLAVIER
+        self._clavier = au_clavier(evenement)
         super().focusInEvent(evenement)
 
     def paintEvent(self, _):                            # noqa: N802

@@ -14,7 +14,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from . import chemins
+from . import chemins, mac
 from .langues import tr
 from .outils import date_fr, pluriel
 
@@ -101,6 +101,12 @@ def texte(fins: list[date], jour: date | None = None) -> tuple[str, str]:
 
 # --- Démarrage avec Windows -------------------------------------------------------------------
 
+def _commande_mac() -> list[str]:
+    if getattr(sys, "frozen", False):
+        return [sys.executable, OPTION]
+    return [sys.executable, str(Path(__file__).resolve().parent.parent / "main.py"), OPTION]
+
+
 def commande() -> str:
     if getattr(sys, "frozen", False):
         return f'"{sys.executable}" {OPTION}'
@@ -111,6 +117,12 @@ def commande() -> str:
 def lancer_avec_windows(actif: bool) -> None:
     """Visible et désactivable dans Paramètres de Windows > Applications > Démarrage. Jamais touché par les essais."""
     if os.environ.get(chemins.VAR_DOSSIER_TEST):
+        return
+    if mac.ICI:
+        try:
+            mac.lancer_a_l_ouverture(actif, _commande_mac())
+        except OSError:
+            pass
         return
     try:
         import winreg
@@ -140,6 +152,11 @@ def notifications_visibles() -> bool:
 def executer(duree_ms: int = 300_000, pas_ms: int = 5000, attente_max: int = 12 * 3600) -> int:
     """Prévient s'il le faut, au bon moment, reste assez longtemps pour qu'un clic ouvre l'appli, puis s'arrête."""
     if not a_prevenir():
+        return 0
+    if mac.ICI:                                   # macOS garde la notification : rien à attendre
+        fins = a_prevenir()
+        if mac.notifier(*texte(fins)):
+            noter_faites(fins)
         return 0
     from PySide6.QtCore import QProcess, QTimer
     from PySide6.QtGui import QIcon

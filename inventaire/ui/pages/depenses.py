@@ -99,7 +99,7 @@ class PageDepenses(Page):
     # --- export ---------------------------------------------------------------------------
 
     def _exporter(self, format_: str) -> None:
-        from ..choix_fichier import choisir_enregistrement
+        from ..choix_fichier import choisir_enregistrement, documents
         from ..composants import executer
         from ..verrou import PanneauExport
         annee = self.choix_annee.valeur() or date.today().year
@@ -108,7 +108,7 @@ class PageDepenses(Page):
             return
         mot_de_passe = choix.mot_de_passe()
         extension = "zip" if format_ == "csv" and mot_de_passe else format_
-        defaut = Path.home() / tr("Documents") / f"depenses_{annee}{'_protege' if mot_de_passe else ''}.{extension}"
+        defaut = documents() / f"depenses_{annee}{'_protege' if mot_de_passe else ''}.{extension}"
         chemin = choisir_enregistrement(tr("Exporter les dépenses de {0}", annee), defaut, (f".{extension}",))
         if chemin is None:
             return

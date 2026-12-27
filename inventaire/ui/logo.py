@@ -79,3 +79,22 @@ def ecrire_ico(chemin: Path) -> None:
         entete += struct.pack("<BBBBHHII", taille % 256, taille % 256, 0, 0, 1, 32, len(donnees), position)
         position += len(donnees)
     Path(chemin).write_bytes(entete + b"".join(images))
+
+
+def ecrire_icns(chemin: Path) -> None:
+    """Icône Mac : le même dessin, avec la marge que macOS laisse autour de ses icônes."""
+    morceaux = b""
+    for code, taille in ((b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic13", 256), (b"ic08", 256), (b"ic14", 512),
+                         (b"ic09", 512), (b"ic10", 1024)):
+        image = QPixmap(taille, taille)
+        image.fill(Qt.GlobalColor.transparent)
+        cote = round(taille * 0.86)
+        p = QPainter(image)
+        p.drawPixmap((taille - cote) // 2, (taille - cote) // 2, dessiner(cote))
+        p.end()
+        tampon = QBuffer()
+        tampon.open(QIODevice.OpenModeFlag.WriteOnly)
+        image.save(tampon, "PNG")
+        donnees = bytes(tampon.data())
+        morceaux += code + struct.pack(">I", len(donnees) + 8) + donnees
+    Path(chemin).write_bytes(b"icns" + struct.pack(">I", len(morceaux) + 8) + morceaux)

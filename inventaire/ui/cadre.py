@@ -1,7 +1,7 @@
 """Cadre de la fenêtre dessiné par l'appli : pas de barre de titre, trois boutons fins en haut à droite.
 
 Windows garde tout le reste : déplacer par le haut, agrandir au bord de l'écran, redimensionner par les côtés, ombre,
-coins arrondis, choix d'une disposition en passant sur « Agrandir ». Hors de Windows (essais sans écran), seuls les
+coins arrondis, choix d'une disposition en passant sur « Agrandir ». Le Mac garde sa barre de titre. Hors de Windows (essais sans écran), seuls les
 boutons sont dessinés."""
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QPen
 from PySide6.QtWidgets import QAbstractButton, QAbstractItemView, QLineEdit, QMainWindow, QScrollBar, QWidget
 
 from . import echelle, theme
+from .. import mac
 from .controles import Flottant, peintre
 from ..langues import tr
 
@@ -98,6 +99,7 @@ class FenetreSansBarre(QMainWindow):
             self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint
                                 | Qt.WindowType.WindowMinMaxButtonsHint | Qt.WindowType.WindowCloseButtonHint)
         self.boutons_fenetre = BoutonsFenetre(self)
+        self.boutons_fenetre.setVisible(not mac.ICI)               # sur Mac : la barre et les boutons du système
 
     def basculer_taille(self) -> None:
         self.showNormal() if self.isMaximized() else self.showMaximized()

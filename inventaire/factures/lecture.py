@@ -19,7 +19,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-import pymupdf
+from ..paresseux import pymupdf
 
 from .. import chemins
 from ..langues import tr

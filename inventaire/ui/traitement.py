@@ -20,11 +20,12 @@ from PySide6.QtWidgets import QProgressBar
 from .. import projets
 from ..factures import automatique, commandes, decoupage, lecture, resume_commande
 from ..ia import enrichissement
+from ..ia.client import ollama_installe
 from ..outils import pluriel
 from .controles import Surface
 from .composants import Tableau, bouton, colonne, etiquette, executer, rangee
 from .hote import Panneau, hote, message
-from ..langues import defaire, donnee, tr
+from ..langues import defaire, donnee, majuscule, tr
 
 
 class BarreTraitement(Surface):
@@ -422,7 +423,8 @@ class TraitementFactures(QObject):
             self._enrichissement_en_cours = False
             restants = len(self._a_enrichir) + 1
             self._a_enrichir.clear()                               # l'IA n'est pas là : inutile d'insister
-            if not self._absence_signalee and tr("désactivée") not in texte:  # une seule fois par session
+            # Une seule fois par session, et seulement si Ollama est installé : sans lui, rien ne manque.
+            if not self._absence_signalee and tr("désactivée") not in texte and ollama_installe():
                 self._absence_signalee = True
                 message(tr("L'achat est bien créé. {0} non complétée{1} par l'IA, qui n'est pas disponible "
                            "sur ce PC.", pluriel(restants, 'fiche'), 's' if restants > 1 else ''), "info")
@@ -539,14 +541,22 @@ class TraitementFactures(QObject):
         from .decoupage import PageDecoupage
         verbe = tr("Découper") if isinstance(page, PageDecoupage) else tr("Vérifier")
         page.setWindowTitle(tr("{0} la facture : {1}", verbe, attente['nom_original'] or chemin.name))
-        valide = executer(page)
-        if valide or not page.retour_demande:          # validée ou « Ignorer cette facture » : elle quitte la file
-            automatique.retirer_attente(self.db, attente_id)
-            if not valide:
-                message(tr("« {0} » ignorée (rien n'a été enregistré).", attente['nom_original']), "info")
-        self.file_changee.emit(automatique.nombre_en_attente(self.db))
-        self.ctx.modifie.emit()
-        return valide or not page.retour_demande
+        finie = []
+
+        def fermee(code: int) -> None:
+            """Dès que la page est fermée par un bouton, même si une fiche reste ouverte ailleurs. Quitter l'appli ne
+            passe pas ici : la facture reste alors dans la file."""
+            valide = code == Panneau.Accepted
+            finie.append(valide or not page.retour_demande)
+            if finie[0]:                               # validée ou « Ignorer cette facture » : elle quitte la file
+                automatique.retirer_attente(self.db, attente_id)
+                if not valide:
+                    message(tr("« {0} » ignorée (rien n'a été enregistré).", attente['nom_original']), "info")
+            self.file_changee.emit(automatique.nombre_en_attente(self.db))
+            self.ctx.modifie.emit()
+        page.finished.connect(fermee)
+        executer(page)
+        return bool(finie and finie[0])
 
     def verifier_tout(self) -> None:
         for attente in automatique.en_attente(self.db):
@@ -564,7 +574,7 @@ class PanneauResume(Panneau):
         self.setMinimumWidth(760)
         self.tableau = Tableau([tr("Fichier"), tr("Résultat"), tr("Détail")], etirer=2, largeurs={0: 220, 1: 120})
         self.resultats = resultats
-        self.tableau.remplir([(n, [r["fichier"], donnee(r["statut"]).capitalize(), r["resume"]])
+        self.tableau.remplir([(n, [r["fichier"], majuscule(donnee(r["statut"])), r["resume"]])
                               for n, r in enumerate(resultats)])
         nombre = sum(1 for r in resultats if r["statut"] == "à vérifier")
         self.b_verifier = bouton(tr("Tout vérifier ({0})", nombre), self._verifier, principal=True)
@@ -589,7 +599,7 @@ class PanneauResume(Panneau):
         r = self._choisi()
         if r and r["statut"] == "créé" and self.service.annuler(r["creation"]):
             r["statut"], r["resume"] = "annulé", r["resume"] + tr(" (annulé)")
-            self.tableau.remplir([(n, [x["fichier"], donnee(x["statut"]).capitalize(), x["resume"]])
+            self.tableau.remplir([(n, [x["fichier"], majuscule(donnee(x["statut"])), x["resume"]])
                                   for n, x in enumerate(self.resultats)])
 
     def _verifier(self) -> None:

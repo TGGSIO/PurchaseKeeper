@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from datetime import date
 
-from PySide6.QtCore import QRect, QRectF, Qt, Signal
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QFontMetricsF, QTextLayout, QTextOption
-from PySide6.QtWidgets import QAbstractButton, QSizePolicy, QWidget
+from PySide6.QtWidgets import QAbstractButton, QScrollArea, QSizePolicy, QWidget
 
 from .. import achats
 from ..outils import date_fr, euro
 from . import theme
 from .composants import Rendu, dessiner_jauge
-from .controles import _CLAVIER, Surface, dessiner_icone, ecrire, icone_categorie, peintre, rond, anneau
-from ..langues import donnee, tr
+from .controles import Surface, au_clavier, dessiner_icone, ecrire, icone_categorie, peintre, rond, anneau
+from ..langues import donnee, suite, tr
 
 ECART = 14                   # entre deux cartes
 HAUTEUR = 204
@@ -53,6 +53,24 @@ def rendu_achat(achat, jour: date | None = None, garantie: bool = True) -> Rendu
     return Rendu(icone_categorie(achat["categorie"]), nom, detail, prix,
                  "" if achat["prix_ttc"] is not None else "secondaire",
                  niveau_detail="orange" if garantie and niveau == "orange" else "")
+
+
+class Rendus(dict):
+    """Les lignes d'une liste d'achats, préparées seulement quand elles sont dessinées."""
+
+    def __init__(self, lignes, **options):
+        super().__init__()
+        self._achats, self._options = {a["id"]: a for a in lignes}, options
+
+    def __missing__(self, ident: int) -> Rendu:
+        self[ident] = rendu_achat(self._achats[ident], **self._options)
+        return self[ident]
+
+    def __bool__(self) -> bool:
+        return bool(self._achats)
+
+    def get(self, ident, defaut=None):
+        return self[ident] if ident in self or ident in self._achats else defaut
 
 
 def _lignes(texte: str, fonte, largeur: float, maximum: int = 2) -> list[str]:
@@ -128,7 +146,7 @@ class Etiquette(QAbstractButton):
                                              date_fr(achat["date_achat"]) if achat["date_achat"] else "") if x)
         self.garantie, self.part, self.niveau = infos_garantie(achat, jour)
         self.garantie = self.garantie[:1].upper() + self.garantie[1:]
-        self.setAccessibleName(f"{(achat['nom'] or '').strip()}, {self.prix}, {self.garantie[:1].lower() + self.garantie[1:]}")
+        self.setAccessibleName(f"{(achat['nom'] or '').strip()}, {self.prix}, {suite(self.garantie)}")
         self.setToolTip(self.nom if len(self.nom) > 45 else "")
         self.surface.update()
 
@@ -143,7 +161,7 @@ class Etiquette(QAbstractButton):
             super().keyPressEvent(evenement)
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._clavier = evenement.reason() in _CLAVIER
+        self._clavier = au_clavier(evenement)
         super().focusInEvent(evenement)
         self.surface.update()
 
@@ -192,47 +210,104 @@ class Etiquette(QAbstractButton):
 
 
 class GrilleEtiquettes(QWidget):
-    """Les cartes, rangées en grille."""
+    """Les cartes, rangées en grille. Seules celles qui se voient existent (plus une rangée au-dessus et en dessous) :
+    avec des milliers d'achats, tout reste immédiat. Elles changent de place et de contenu quand la page défile."""
 
     active = Signal(int)
     menu = Signal(int, object)               # (achat, endroit du clic droit)
 
     def __init__(self):
         super().__init__()
-        self._etiquettes: list[Etiquette] = []      # réutilisées d'un affichage à l'autre
-        self._nombre = 0
+        self._achats: list = []
+        self._jour: date | None = None
+        self._cartes: dict[int, Etiquette] = {}     # place dans la grille -> carte
+        self._libres: list[Etiquette] = []          # cachées, prêtes à resservir
+        self._colonnes, self._largeur = 1, float(LARGEUR_MINI)
+        self._zone: QScrollArea | None = None
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def remplir(self, lignes: list, jour: date | None = None) -> None:
-        self._nombre = len(lignes)
-        while len(self._etiquettes) < self._nombre:
-            e = Etiquette(self)
-            e.active.connect(self.active)
-            e.menu.connect(self.menu)
-            if self._etiquettes:
-                QWidget.setTabOrder(self._etiquettes[-1], e)
-            self._etiquettes.append(e)
-        for e, achat in zip(self._etiquettes, lignes):
-            e.definir(achat, jour)
+        self._achats, self._jour = list(lignes), jour
+        for i, e in self._cartes.items():
+            if i < len(self._achats):
+                e.definir(self._achats[i], jour)
         self._placer()
 
     def idents(self) -> list[int]:
-        return [e.ident for e in self._etiquettes[:self._nombre]]
+        return [a["id"] for a in self._achats]
 
     def visibles(self) -> list[Etiquette]:
-        return [e for e in self._etiquettes if not e.isHidden()]
+        return [self._cartes[i] for i in sorted(self._cartes)]
+
+    def _place(self, i: int) -> QRect:
+        x = round((i % self._colonnes) * (self._largeur + ECART))
+        return QRect(x, (i // self._colonnes) * (HAUTEUR + ECART), round(self._largeur), HAUTEUR)
 
     def _placer(self) -> None:
-        colonnes = max(1, (self.width() + ECART) // (LARGEUR_MINI + ECART))
-        largeur = (self.width() - ECART * (colonnes - 1)) / colonnes
-        for i, e in enumerate(self._etiquettes):
-            if i < self._nombre:
-                x = round((i % colonnes) * (largeur + ECART))
-                e.setGeometry(QRect(x, (i // colonnes) * (HAUTEUR + ECART), round(largeur), HAUTEUR))
-            e.setVisible(i < self._nombre)
-        hauteur = max(0, -(-self._nombre // colonnes) * (HAUTEUR + ECART) - ECART)
+        self._colonnes = max(1, (self.width() + ECART) // (LARGEUR_MINI + ECART))
+        self._largeur = (self.width() - ECART * (self._colonnes - 1)) / self._colonnes
+        hauteur = max(0, -(-len(self._achats) // self._colonnes) * (HAUTEUR + ECART) - ECART)
         if hauteur != self.minimumHeight():
             self.setFixedHeight(hauteur)
+        for i, e in self._cartes.items():
+            e.setGeometry(self._place(i))
+        self._montrer()
+
+    def _a_montrer(self) -> range:
+        """Les places qui se voient dans la page, avec une rangée de marge de chaque côté."""
+        if not self.isVisible():
+            return range(0)
+        if self._zone is None:
+            return range(len(self._achats))
+        vue, pas = self._zone.viewport(), HAUTEUR + ECART
+        haut = self.mapFrom(vue, QPoint(0, 0)).y()
+        premiere, derniere = max(0, haut // pas - 1), max(0, (haut + vue.height()) // pas + 1)
+        return range(premiere * self._colonnes, min(len(self._achats), (derniere + 1) * self._colonnes))
+
+    def _montrer(self, *_) -> None:
+        voulues = self._a_montrer()
+        if not voulues and not self.isVisible() and len(self._cartes) <= len(self._achats):
+            return                                              # cachée : rien à faire avant qu'on la montre
+        choisie = self.window().focusWidget()
+        for i in [i for i in self._cartes if i not in voulues]:
+            if i < len(self._achats) and self._cartes[i] is choisie:
+                continue                                        # choisie au clavier : elle garde sa place
+            e = self._cartes.pop(i)
+            e.hide()
+            self._libres.append(e)
+        nouvelles = [i for i in voulues if i not in self._cartes]
+        for i in nouvelles:
+            e = self._libres.pop() if self._libres else self._creer()
+            e.definir(self._achats[i], self._jour)
+            e.setGeometry(self._place(i))
+            e.show()
+            self._cartes[i] = e
+        if nouvelles:                                           # la touche Tab suit l'ordre de la grille
+            suite_ = self.visibles()
+            for avant, apres in zip(suite_, suite_[1:]):
+                QWidget.setTabOrder(avant, apres)
+
+    def _creer(self) -> Etiquette:
+        e = Etiquette(self)
+        e.active.connect(self.active)
+        e.menu.connect(self.menu)
+        return e
+
+    def showEvent(self, evenement):                     # noqa: N802
+        super().showEvent(evenement)
+        if self._zone is None:
+            zone = self.parentWidget()
+            while zone is not None and not isinstance(zone, QScrollArea):
+                zone = zone.parentWidget()
+            if zone is not None:
+                self._zone = zone
+                zone.verticalScrollBar().valueChanged.connect(self._montrer)
+                zone.verticalScrollBar().rangeChanged.connect(self._montrer)
+        self._montrer()
+
+    def moveEvent(self, evenement):                     # noqa: N802
+        super().moveEvent(evenement)
+        self._montrer()
 
     def resizeEvent(self, evenement):                   # noqa: N802
         super().resizeEvent(evenement)

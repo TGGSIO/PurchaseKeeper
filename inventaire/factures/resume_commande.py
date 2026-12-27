@@ -26,7 +26,7 @@ from itertools import combinations, product
 from ..outils import euro, sans_accents, trouver_dates
 from .decoupage import Article, Document
 from .extraction import Extraction, _montants, _paiement, normaliser
-from ..langues import tr
+from ..langues import minuscules, tr
 
 LIBELLE = tr("Justificatif d'achat (pas une facture TVA)")
 SITES = {"AliExpress": "fr.aliexpress.com", "Temu": "www.temu.com", "Shein": "fr.shein.com", "Wish": "www.wish.com",
@@ -523,7 +523,7 @@ def reconcilier(doc: Document, relectures: list[tuple[dict, str]] | None = None)
 
 def note_possibles(possibles: list[dict]) -> str:
     """« Plusieurs corrections possibles : port 0,00 € ou rabais 12,34 € »."""
-    textes = [tr(" et ").join(f"{NOMS_CHAMPS.get(c, c).lower()} {euro(x)}" for c, x in s.items()) for s in possibles[:4]]
+    textes = [tr(" et ").join(f"{minuscules(NOMS_CHAMPS.get(c, c))} {euro(x)}" for c, x in s.items()) for s in possibles[:4]]
     return tr("Plusieurs corrections possibles (") + tr(" ou ").join(textes) + tr(") : choisissez la bonne en modifiant le montant")
 
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QUrl
+from PySide6.QtCore import QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
 from PySide6.QtWidgets import QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QWidget
 
@@ -24,7 +24,7 @@ from . import theme
 from .etiquettes import Jauge, part_restante
 from .fichiers import EXTENSIONS_FACTURES, EXTENSIONS_IMAGES, ZoneFichiers, pixmap, voir_fichier
 from .hote import Panneau, message, supprimer_avec_annulation
-from ..langues import donnee, origine, tr
+from ..langues import donnee, majuscule, origine, tr
 
 FILTRE_IMAGES = tr("Images (*.jpg *.jpeg *.png *.webp *.bmp)")
 FILTRE_FACTURES = tr("Factures (*.pdf *.jpg *.jpeg *.png)")
@@ -140,11 +140,13 @@ class DialogueAchat(Panneau):
                 self, tr("Saisie non enregistrée"), tr("La copie part de la fiche enregistrée : ce que vous venez de changer "
                 "sera perdu. Pour le garder, annulez puis enregistrez d'abord."), tr("Dupliquer quand même")):
             return
-        self.suite = lambda: dupliquer_achat(self.window(), self.ctx, self.achat_id)
+        fenetre, ctx, ident = self.window(), self.ctx, self.achat_id
+        self.suite = lambda: dupliquer_achat(fenetre, ctx, ident)
         self.reject()
 
     def _supprimer(self) -> None:
-        self.suite = lambda: supprimer_achat(self.ctx, self.achat_id)
+        ctx, ident = self.ctx, self.achat_id
+        self.suite = lambda: supprimer_achat(ctx, ident)
         self.reject()
 
     # --- onglets --------------------------------------------------------------------------
@@ -167,7 +169,7 @@ class DialogueAchat(Panneau):
         self.en_ligne = Interrupteur(tr("Achat en ligne ou à distance"), tr("Ouvre le droit de retour de 14 jours"))
         self.en_ligne.setChecked(bool(a.get("en_ligne")))
         self.occasion = ChampChoix([(0, tr("Neuf")), (1, tr("Occasion"))], 1 if a.get("occasion") else 0)
-        self.etat = ChampChoix([(e, donnee(e).capitalize()) for e in ETATS], a.get("etat") or "en service")
+        self.etat = ChampChoix([(e, majuscule(donnee(e))) for e in ETATS], a.get("etat") or "en service")
 
         self.quantite = ChampEntier(a.get("quantite") or 1)
         self.quantite.setMaximumWidth(70)
@@ -632,10 +634,18 @@ class DialogueAchat(Panneau):
 def modifier_achat(parent: QWidget, ctx, achat_id: int | None = None, valeurs: dict | None = None) -> int | None:
     """Ouvre la fiche d'un achat. Renvoie son identifiant s'il a été enregistré."""
     dialogue = DialogueAchat(parent, ctx, achat_id, valeurs)
+    faite = []
+
+    def suite() -> None:
+        """« Dupliquer » ou « Supprimer » depuis la fiche, une seule fois."""
+        if dialogue.suite is not None and not faite:
+            faite.append(True)
+            dialogue.suite()
+    # Si une autre fiche attend sur une autre page, `executer` ne rend la main qu'après elle : d'où ce second chemin.
+    dialogue.finished.connect(lambda _: QTimer.singleShot(0, suite))
     if executer(dialogue):
         return dialogue.achat_id
-    if dialogue.suite is not None:             # « Dupliquer » ou « Supprimer » depuis la fiche
-        dialogue.suite()
+    suite()
     return None
 
 
@@ -751,7 +761,7 @@ class DialogueSAV(Panneau):
         self.description.setMaximumHeight(90)
         self.date_envoi = ChampDate(dossier.get("date_envoi"))
         self.numero = QLineEdit(dossier.get("numero_dossier") or "")
-        self.statut = ChampChoix([(s, donnee(s).capitalize()) for s in sav.STATUTS], dossier.get("statut") or "ouvert")
+        self.statut = ChampChoix([(s, majuscule(donnee(s))) for s in sav.STATUTS], dossier.get("statut") or "ouvert")
 
         grille = Groupe()
         grille.addRow(tr("Objet *"), self.objet)

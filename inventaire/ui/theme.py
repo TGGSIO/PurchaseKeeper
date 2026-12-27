@@ -221,8 +221,11 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
     couleurs.clear()
     couleurs.update(choisies)
     _charger_police()
-    appli.setFont(police())
-    appli.setStyle("Fusion")
+    premiere = appli.property("style_pose") is None            # la forme ne change jamais : seules les couleurs
+    if premiere:
+        appli.setProperty("style_pose", True)
+        appli.setFont(police())
+        appli.setStyle("Fusion")
     palette = QPalette()
     roles = {
         QPalette.ColorRole.Window: "fond", QPalette.ColorRole.WindowText: "texte", QPalette.ColorRole.Base: "carte",
@@ -236,7 +239,9 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
         palette.setColor(role, QColor(choisies[cle]))
     for role in (QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText, QPalette.ColorRole.WindowText):
         palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(choisies["desactive"]))
+    appli.setStyleSheet("")                          # effacée d'abord : Qt remplace une feuille 5 fois plus lentement
     appli.setPalette(palette)
     appli.setStyleSheet(_STYLE % choisies)
-    for famille in ("QAbstractItemView", "QListView", "QTableView", "QTreeView", "QHeaderView", "QTipLabel", "QMenu"):
+    for famille in ("QAbstractItemView", "QListView", "QTableView", "QTreeView", "QHeaderView", "QTipLabel",
+                    "QMenu") if premiere else ():
         appli.setFont(police(12.5 if famille in ("QHeaderView", "QTipLabel") else 14), famille)

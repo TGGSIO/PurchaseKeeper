@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from urllib.parse import quote
 
-import requests
+from .paresseux import requests
 
 from .base import Base, maintenant
 from .outils import en_date

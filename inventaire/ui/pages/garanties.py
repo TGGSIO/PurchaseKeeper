@@ -13,7 +13,7 @@ from ..dialogues import DialoguePanne, modifier_dossier_sav
 from ..etiquettes import part_restante
 from ..hote import supprimer_avec_annulation
 from ..illustrations import EcranVide
-from ...langues import donnee, tr
+from ...langues import donnee, majuscule, suite, tr
 
 NIVEAU_SAV = {"ouvert": "orange", "envoyé": "orange", "en réparation": "orange", "remplacé": "ok",
               "remboursé": "ok", "clos": "gris"}
@@ -107,7 +107,7 @@ class PageGaranties(Page):
                 Cel(_situation(g.texte), g.jours_restants if g.jours_restants is not None else 10 ** 9, g.niveau,
                     aide=g.texte)]))
             fin = "" if g.fin is None else (tr("Garantie jusqu'au ") if g.active else tr("Garantie terminée le ")) + date_fr(g.fin)
-            detail = ", ".join(x for x in (a["magasin"] or "", fin[:1].lower() + fin[1:] if a["magasin"] else fin) if x)
+            detail = ", ".join(x for x in (a["magasin"] or "", suite(fin) if a["magasin"] else fin) if x)
             if g.fin_commerciale and g.fin_commerciale != g.fin:
                 detail += tr(", commerciale jusqu'au {0}", date_fr(g.fin_commerciale))
             rendus[a["id"]] = Rendu(
@@ -124,14 +124,14 @@ class PageGaranties(Page):
         dossiers = sav.lister(self.db, None if self.termines.isChecked() else False)
         self.dossiers.remplir([(d["id"], [
             d["objet"], d["magasin"] or "", cel_date(d["date_panne"]), d["numero_dossier"] or "",
-            Cel(donnee(d["statut"]).capitalize(), niveau=NIVEAU_SAV.get(d["statut"], "")), cel_date(d["date_envoi"]),
+            Cel(majuscule(donnee(d["statut"])), niveau=NIVEAU_SAV.get(d["statut"], "")), cel_date(d["date_envoi"]),
             (d["description"] or "").replace("\n", " ")]) for d in dossiers], {d["id"]: Rendu(
                 "outil", d["objet"], ", ".join(x for x in (
                     tr("Panne le {0}", date_fr(d['date_panne'])) if d["date_panne"] else "", d["magasin"] or "",
                     tr("dossier {0}", d['numero_dossier']) if d["numero_dossier"] else "",
                     tr("envoyé le {0}", date_fr(d['date_envoi'])) if d["date_envoi"] else "",
                     (d["description"] or "").replace("\n", " ")) if x),
-                donnee(d["statut"]).capitalize(), NIVEAU_SAV.get(d["statut"], "")) for d in dossiers})
+                majuscule(donnee(d["statut"])), NIVEAU_SAV.get(d["statut"], "")) for d in dossiers})
         self.vide_sav.definir("garanties", *((tr("Aucun dossier SAV"), "") if self.termines.isChecked() else
                               (tr("Aucun dossier SAV en cours"), tr("En cas de panne, ouvrez un dossier pour garder les dates, "
                                "les messages et les pièces jointes au même endroit."))))

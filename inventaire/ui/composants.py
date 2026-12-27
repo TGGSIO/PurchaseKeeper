@@ -16,10 +16,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QCalendarWidget, QCheckBox, QC
 from ..outils import decimal, en_date, euro, lire_saisie
 from . import mouvement, theme
 from .controles import (Bouton, BoutonIcone, Bulle, Carte, Defilement, Entree, Fond, Groupe, Interrupteur, MenuFlou,
-                        anneau, dessiner_icone, ecrire, image_icone, peintre, rond)      # noqa: F401
+                        anneau, dessiner_icone, ecrire, image_icone, peintre, rond, au_clavier)      # noqa: F401
 from .hote import Panneau, hote
 from .hote import message as afficher_message
-from ..langues import anglais, tr
+from ..langues import region, tr
 
 
 # --- Textes et boutons --------------------------------------------------------------------
@@ -349,6 +349,7 @@ class Liste(Tableau):
         self.actions = actions                   # fonction : identifiant -> lignes du menu
         self.rendus: dict[int, Rendu] = {}
         self._survol, self._appui, self._clavier = -1, -1, False
+        self._page_suivie = False
         self.horizontalHeader().hide()
         for i in range(1, len(colonnes)):
             self.setColumnHidden(i, True)
@@ -392,6 +393,24 @@ class Liste(Tableau):
         self.viewport().update()
         super().leaveEvent(evenement)
 
+    def showEvent(self, evenement):                     # noqa: N802
+        super().showEvent(evenement)
+        zone = None if self._page_suivie else self._page_qui_defile()
+        if zone is not None:
+            self._page_suivie = True
+            zone.verticalScrollBar().valueChanged.connect(self._sous_la_souris)
+
+    def _sous_la_souris(self) -> None:
+        """La page défile et la souris ne bouge pas : la ligne grisée est celle qui est arrivée sous la souris."""
+        if not self.isVisible():
+            return
+        vue = self.viewport()
+        point = vue.mapFromGlobal(QCursor.pos())
+        ligne = self.rowAt(point.y()) if vue.visibleRegion().contains(point) else -1
+        if ligne != self._survol:
+            self._survol = ligne
+            vue.update()
+
     def mousePressEvent(self, evenement):               # noqa: N802
         self._clavier = False
         self._appui = self.rowAt(evenement.position().toPoint().y())
@@ -432,16 +451,20 @@ class Liste(Tableau):
         super().keyPressEvent(evenement)
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._clavier = evenement.reason() in (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason)
+        self._clavier = au_clavier(evenement)
         super().focusInEvent(evenement)
         if self._clavier and self.currentRow() < 0 and self.rowCount():
             self.selectRow(0)
 
-    def _suivre(self) -> None:
-        """La ligne choisie au clavier reste visible dans la page qui défile."""
+    def _page_qui_defile(self) -> QScrollArea | None:
         zone = self.parentWidget()
         while zone is not None and not isinstance(zone, QScrollArea):
             zone = zone.parentWidget()
+        return zone
+
+    def _suivre(self) -> None:
+        """La ligne choisie au clavier reste visible dans la page qui défile."""
+        zone = self._page_qui_defile()
         if zone is not None and self._clavier and self.currentRow() >= 0:
             y = self.mapTo(zone.widget(), QPoint(0, self.rowViewportPosition(self.currentRow()))).y()
             zone.ensureVisible(0, y + self.HAUTEUR // 2, 0, self.HAUTEUR + 20)
@@ -548,7 +571,7 @@ class Calendrier(QCalendarWidget):
 
     def __init__(self):
         super().__init__()
-        self.setLocale(QLocale("en_GB" if anglais() else "fr_FR"))      # mois et jours dans la langue de l'appli
+        self.setLocale(QLocale(region()))      # mois et jours dans la langue de l'appli
 
     def paintCell(self, p, r, jour) -> None:            # noqa: N802
         choisi = jour == self.selectedDate()

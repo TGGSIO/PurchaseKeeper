@@ -42,6 +42,104 @@ def test_barre_laterale(appli, ctx):
     assert "errouiller" in fenetre.b_verrouiller.accessibleName() and fenetre.b_theme.isVisible()
 
 
+def test_souris_partout_sans_erreur(appli, ctx, monkeypatch):
+    """La souris passe sur toute la fenêtre, page par page : aucun survol ne doit provoquer d'erreur."""
+    import sys
+    erreurs = []
+    monkeypatch.setattr(sys, "excepthook", lambda *e: erreurs.append(e[1]))
+    monkeypatch.setattr(sys, "unraisablehook", lambda e: erreurs.append(e.exc_value))
+    demo.remplir(ctx.db)
+    fenetre = ouvrir(appli, ctx, 1000, 680)
+    for nom, *_ in MENU:
+        fenetre.aller(nom)
+        appli.processEvents()
+        for y in range(4, 680, 24):
+            for x in range(4, 1000, 28):
+                QTest.mouseMove(fenetre.windowHandle(), QPoint(x, y))
+        for b in (fenetre.b_theme, fenetre.b_langue):
+            QTest.mouseMove(fenetre.windowHandle(), b.mapTo(fenetre, b.rect().center()))
+            assert b.underMouse()
+        fenetre.grab()
+    assert not erreurs, erreurs[:2]
+
+
+def test_page_en_place_des_la_premiere_image(appli, ctx):
+    from PySide6.QtWidgets import QWidget
+    demo.remplir(ctx.db)
+    fenetre = ouvrir(appli, ctx, 1360, 860)
+
+    def places(page):
+        return [w.geometry().getRect() for w in page.findChildren(QWidget) if w.isVisible()]
+    for nom, *_ in MENU:
+        fenetre.aller(nom)
+        avant = places(fenetre.pages[nom])
+        QTest.qWait(60)
+        assert places(fenetre.pages[nom]) == avant, nom
+
+
+def test_menus_courts_sans_vide(appli, ctx):
+    """Un menu a la hauteur de ses lignes : ni vide en bas, ni ligne coupée."""
+    fenetre = ouvrir(appli, ctx, 1000, 680)
+    for bouton in (fenetre.b_theme, fenetre.b_langue):
+        bouton.click()
+        menu = Flottant.en_cours
+        assert menu.boite.height() == menu._total == menu.LIGNE * len(menu.entrees) + 2 * menu.MARGE
+        assert menu.rect().contains(menu.boite) and menu.boite.bottom() < bouton.mapTo(fenetre, QPoint(0, 0)).y()
+        menu.fermer()
+
+
+def test_ligne_grisee_suit_le_defilement(appli, ctx):
+    from PySide6.QtGui import QCursor
+    demo.remplir(ctx.db)
+    fenetre = ouvrir(appli, ctx, 1000, 680)
+    fenetre.aller("garanties")
+    appli.processEvents()
+    page = fenetre.pages["garanties"]
+    point = QPoint(620, 420)
+    QCursor.setPos(fenetre.mapToGlobal(point))
+    QTest.mouseMove(fenetre.windowHandle(), point)
+    avant = page.garanties._survol
+    page.defilement.verticalScrollBar().setValue(3 * page.garanties.HAUTEUR)
+    assert avant >= 0 and page.garanties._survol == avant + 3
+
+
+def test_bouton_de_langue(appli, ctx, monkeypatch):
+    from inventaire import chemins, langues
+    fenetre = ouvrir(appli, ctx)
+    assert fenetre.b_langue.text() == "FR" and "Français" in fenetre.b_langue.toolTip()
+    fenetre.b_langue.click()
+    menu = Flottant.en_cours
+    assert [e.texte for e in menu.entrees] == list(langues.LANGUES.values()) and menu.window() is fenetre
+    assert [e.texte for e in menu.entrees if e.coche] == ["Français"]
+    relances = []
+    ctx.redemarrer.connect(lambda: relances.append(1))
+    monkeypatch.setattr("inventaire.ui.pages.parametres.confirmer", lambda *a: False)
+    menu.choisir(3)
+    assert not relances and chemins.lire_config().get("langue") in (None, "fr")
+    monkeypatch.setattr("inventaire.ui.pages.parametres.confirmer", lambda *a: True)
+    fenetre.choisir_langue("fr")
+    assert not relances                                             # déjà la langue de l'appli
+    fenetre.choisir_langue("de")
+    assert relances and chemins.lire_config()["langue"] == "de"
+
+
+def test_pas_de_contour_au_clavier_apres_un_clic(appli, ctx):
+    """Quand le champ actif disparaît, Qt passe au suivant comme avec Tab : pas de contour si l'on est à la souris."""
+    fenetre = Fenetre(ctx)
+    fenetre.show()
+    appli.processEvents()
+    lignes = [fenetre.boutons[c] for c in ("accueil", "achats")]
+    QTest.mouseClick(lignes[1], Qt.MouseButton.LeftButton)
+    lignes[0].setFocus(Qt.FocusReason.TabFocusReason)
+    assert lignes[0].hasFocus() and not lignes[0]._clavier
+    lignes[0].clearFocus()
+    QTest.keyClick(fenetre, Qt.Key.Key_Tab)
+    lignes[0].clearFocus()
+    lignes[0].setFocus(Qt.FocusReason.TabFocusReason)
+    assert lignes[0]._clavier
+    fenetre.close()
+
+
 def test_loupe_et_plus_sur_les_autres_pages(appli, ctx):
     demo.remplir(ctx.db)
     fenetre = ouvrir(appli, ctx)

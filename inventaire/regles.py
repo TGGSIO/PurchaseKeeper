@@ -9,7 +9,9 @@ from __future__ import annotations
 import calendar
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import lru_cache
 
+from . import langues
 from .outils import date_fr, en_date, pluriel
 from .langues import tr
 
@@ -93,7 +95,7 @@ def info_retour(en_ligne: bool, date_reception, aujourd_hui: date | None = None)
 
 # --- Garanties ----------------------------------------------------------------------------
 
-@dataclass
+@dataclass(frozen=True)
 class InfoGarantie:
     debut: date | None
     fin_legale: date | None
@@ -115,7 +117,14 @@ def info_garantie(date_achat, date_reception, occasion: bool, mois_commerciale: 
     Sans date de réception, on part de la date d'achat. La garantie commerciale éventuelle
     s'ajoute à part ; la date retenue est la plus tardive des deux.
     """
-    aujourd_hui = aujourd_hui or date.today()
+    return _info_garantie(date_achat, date_reception, bool(occasion), mois_commerciale, aujourd_hui or date.today(),
+                          langues.langue)
+
+
+@lru_cache(maxsize=16384)
+def _info_garantie(date_achat, date_reception, occasion: bool, mois_commerciale: int | None, aujourd_hui: date,
+                   _langue: str) -> InfoGarantie:
+    """Une page demande la même garantie plusieurs fois (texte, couleur, tri) : elle n'est calculée qu'une fois."""
     debut = en_date(date_reception) or en_date(date_achat)
     if debut is None:
         return InfoGarantie(None, None, None, None, None, "inconnue", tr("Date d'achat inconnue"))
@@ -130,6 +139,11 @@ def info_garantie(date_achat, date_reception, occasion: bool, mois_commerciale: 
     niveau = "orange" if jours < SEUIL_GARANTIE_ORANGE else "ok"
     return InfoGarantie(debut, fin_legale, fin_commerciale, fin, jours, niveau,
                         tr("Garantie jusqu'au {0} ({1})", date_fr(fin), reste))
+
+
+def oublier() -> None:
+    """Appli verrouillée : plus aucune date en mémoire."""
+    _info_garantie.cache_clear()
 
 
 # --- Revente ------------------------------------------------------------------------------

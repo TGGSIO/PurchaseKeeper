@@ -30,6 +30,15 @@ from .parametres_securite import CarteSecurite
 from ...langues import LANGUES, donnee, origine, tr
 
 
+def changer_langue(parent, ctx, choisie: str) -> bool:
+    """Demande, note la langue, puis relance l'appli. Aussi appelé par le bouton en bas à gauche."""
+    if not confirmer(parent, tr("Langue"), tr("L'appli va redémarrer pour changer de langue."), tr("Redémarrer")):
+        return False
+    chemins.ecrire_config({**chemins.lire_config(), "langue": choisie})
+    ctx.redemarrer.emit()
+    return True
+
+
 class PageParametres(Page):
     titre = tr("Réglages")
 
@@ -291,13 +300,10 @@ class PageParametres(Page):
         choisie = self.langue.valeur()
         if self._chargement or choisie == langues.langue:
             return
-        if not confirmer(self, tr("Langue"), tr("L'appli va redémarrer pour changer de langue."), tr("Redémarrer")):
+        if not changer_langue(self, self.ctx, choisie):
             self._chargement = True
             self.langue.definir(langues.langue)
             self._chargement = False
-            return
-        chemins.ecrire_config({**chemins.lire_config(), "langue": choisie})
-        self.ctx.redemarrer.emit()
 
     # --- catégories -----------------------------------------------------------------------
 
@@ -395,8 +401,8 @@ class PageParametres(Page):
         self.ctx.redemarrer.emit()
 
     def _sauvegarder(self) -> None:
-        from ..choix_fichier import choisir_enregistrement
-        defaut = Path.home() / tr("Documents") / f"inventaire_sauvegarde_{datetime.now():%Y-%m-%d}.zip"
+        from ..choix_fichier import choisir_enregistrement, documents
+        defaut = documents() / f"inventaire_sauvegarde_{datetime.now():%Y-%m-%d}.zip"
         choisi = choisir_enregistrement(tr("Sauvegarde complète"), defaut, (".zip",))
         if choisi is None:
             return

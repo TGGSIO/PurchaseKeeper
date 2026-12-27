@@ -14,7 +14,7 @@ from __future__ import annotations
 import time
 from datetime import date
 
-from PySide6.QtCore import QEvent, QObject, QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRect, QRectF, QSize, Qt, QTimer
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import QAbstractButton, QApplication, QButtonGroup, QStackedWidget, QWidget
 
@@ -23,8 +23,8 @@ from ..outils import euro, pluriel
 from . import logo, mouvement, theme
 from .cadre import HAUT, FenetreSansBarre
 from .composants import bouton, colonne, definir_niveau, etiquette, rangee
-from .controles import (BoutonIcone, ChampRecherche, Entree, MenuFlou, _CLAVIER, anneau, dessiner_icone, ecrire,
-                        flouter, peintre, rond)
+from .controles import (BoutonCode, BoutonIcone, ChampRecherche, Entree, Geste, MenuFlou, anneau, au_clavier,
+                        dessiner_icone, ecrire, flouter, peintre, rond)
 from .contexte import Contexte
 from .hote import Hote, ZoneContenu
 from .pages.accueil import PageAccueil
@@ -32,7 +32,8 @@ from .pages.achats import PageAchats
 from .pages.depenses import PageDepenses
 from .pages.factures import PageFactures
 from .pages.garanties import PageGaranties
-from .pages.parametres import PageParametres
+from .pages.parametres import PageParametres, changer_langue
+from .. import langues
 from ..langues import tr
 
 # (identifiant, libellé, icône, page)
@@ -89,7 +90,7 @@ class BoutonLateral(QAbstractButton):
         return QSize(192, 34)
 
     def focusInEvent(self, evenement):                  # noqa: N802
-        self._clavier = evenement.reason() in _CLAVIER
+        self._clavier = au_clavier(evenement)
         super().focusInEvent(evenement)
 
     def paintEvent(self, _):                            # noqa: N802
@@ -141,6 +142,10 @@ class BandeHaut(QWidget):
         p.end()
 
 
+_TOUCHE, _CLIC = QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress
+_SOURIS, _MOLETTE = QEvent.Type.MouseMove, QEvent.Type.Wheel
+
+
 class Inactivite(QObject):
     """Verrouillage automatique après un délai sans clavier ni souris (Réglages > Sécurité : 5, 15, 30 min
     ou jamais)."""
@@ -152,6 +157,7 @@ class Inactivite(QObject):
         super().__init__(fenetre)
         self.fenetre = fenetre
         self.derniere = time.monotonic()
+        Geste.souris = False
         QApplication.instance().installEventFilter(self)
         self.minuterie = QTimer(self)
         self.minuterie.setInterval(15000)
@@ -168,13 +174,17 @@ class Inactivite(QObject):
         QApplication.instance().removeEventFilter(self)
 
     def eventFilter(self, objet, evenement):          # noqa: N802
-        if evenement.type() in (QEvent.Type.KeyPress, QEvent.Type.MouseButtonPress, QEvent.Type.MouseMove,
-                                QEvent.Type.Wheel):
+        genre = evenement.type()                      # appelé pour chaque événement de l'appli : le plus court possible
+        if genre is _TOUCHE:
             self.derniere = time.monotonic()
-        if evenement.type() == QEvent.Type.KeyPress:
             Inactivite.au_clavier = evenement.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab)
-        elif evenement.type() == QEvent.Type.MouseButtonPress:
+            Geste.souris = False
+        elif genre is _CLIC:
+            self.derniere = time.monotonic()
             Inactivite.au_clavier = False
+            Geste.souris = True
+        elif genre is _SOURIS or genre is _MOLETTE:
+            self.derniere = time.monotonic()
         return False
 
     def delai_minutes(self) -> float:
@@ -327,10 +337,12 @@ class Fenetre(FenetreSansBarre):
             self.boutons[ident] = b
             disposition.addWidget(b)
         self.b_theme = BoutonIcone("lune", tr("Thème"), self._menu_theme, cote=36)
+        self.b_langue = BoutonCode(langues.langue.upper(), f"{tr('Langue')} : {langues.LANGUES[langues.langue]}",
+                                   self._menu_langue)
         self.b_verrouiller = BoutonIcone("cadenas", tr("Verrouiller"), self.verrouiller, cote=36)
         self.b_verrouiller.setToolTip(tr("Verrouiller : cache tout et demande le mot de passe"))
         disposition.addStretch(1)
-        disposition.addLayout(rangee(self.b_theme, self.b_verrouiller, None, espace=2))
+        disposition.addLayout(rangee(self.b_theme, self.b_langue, self.b_verrouiller, None, espace=2))
         menu.setLayout(disposition)
 
         # Les pages, et par-dessus : panneaux, confirmations et messages (aucune fenêtre séparée).
@@ -443,6 +455,8 @@ class Fenetre(FenetreSansBarre):
         avant = mouvement.photo(self.zone) if nom != self.page_courante() else None
         self.boutons[nom].setChecked(True)
         self.pile.setCurrentWidget(self.pages[nom])
+        for _ in range(6):                             # tout est à sa place dès la première image, sans saut
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest)
         self.bande.suivre(getattr(self.pages[nom], "defilement", None))
         self.bande.raise_()
         self.hote.changer_page(nom)
@@ -530,6 +544,14 @@ class Fenetre(FenetreSansBarre):
         choisi = self.db.param("theme", "sombre")
         MenuFlou.montrer(self.b_theme, [Entree(libelle, lambda n=nom: self.choisir_theme(n), nom == choisi)
                                         for nom, libelle in THEMES])
+
+    def _menu_langue(self) -> None:
+        MenuFlou.montrer(self.b_langue, [Entree(nom, lambda c=code: self.choisir_langue(c), code == langues.langue)
+                                         for code, nom in langues.LANGUES.items()], largeur=150)
+
+    def choisir_langue(self, code: str) -> None:
+        if code != langues.langue:
+            changer_langue(self, self.ctx, code)
 
     def choisir_theme(self, nom: str) -> None:
         """Mémorise le thème, puis l'applique."""

@@ -17,7 +17,7 @@ from pathlib import Path
 from . import achats, chemins, langues, securite, stats
 from .base import ETATS, Base, copier_base
 from .outils import MOIS, date_fr, decimal, lire_date, lire_montant, sans_accents
-from .langues import donnee, origine, tr
+from .langues import donnee, origine_partout, tr
 
 # --- Import CSV ---------------------------------------------------------------------------
 
@@ -45,8 +45,34 @@ _COLONNES = {
     "notes": ("notes", "note", "commentaire", "commentaires", "remarque", "remarques"),
     "lien": ("lien", "url", "lienproduit", "manuel"),
 }
+# Les mêmes colonnes en espagnol, en allemand et en italien : un export fait dans une langue se relit dans une autre.
+for _champ, _entetes in {
+    "nom": ("nombre", "objeto", "articulo", "producto", "gegenstand", "artikel", "bezeichnung", "produkt", "nome",
+            "oggetto", "articolo", "descrizione", "prodotto"),
+    "categorie": ("categoria", "kategorie"),
+    "marque": ("marca", "marke"),
+    "modele": ("modelo", "modell", "modello"),
+    "numero_serie": ("numerodeserie", "seriennummer", "numerodiserie"),
+    "date_achat": ("fechadecompra", "fecha", "kaufdatum", "datum", "datadiacquisto", "data"),
+    "date_reception": ("fechaderecepcion", "fechadeentrega", "erhaltenam", "lieferdatum", "datadiricezione",
+                       "datadiconsegna"),
+    "prix_ttc": ("precioconiva", "precio", "importe", "preisinklmwst", "preis", "betrag", "prezzoivainclusa", "prezzo",
+                 "importo"),
+    "tva": ("iva", "mwst"),
+    "magasin": ("tienda", "handler", "negozio"),
+    "numero_commande": ("ndepedido", "nodepedido", "numerodepedido", "bestellnr", "bestellnummer", "ndordine", "numerodordine"),
+    "moyen_paiement": ("formadepago", "zahlungsart", "metododipagamento"),
+    "en_ligne": ("enlinea",),
+    "occasion": ("usado", "gebraucht", "usato"),
+    "garantie_commerciale_mois": ("garantiacomercial", "garantia", "handlergarantie", "garanziacommerciale", "garanzia"),
+    "lieu_stockage": ("lugar", "aufbewahrungsort", "dovesitrova"),
+    "etat": ("estado", "zustand", "stato"),
+    "notes": ("notas", "notizen", "note"),
+    "lien": ("enlace", "link"),
+}.items():
+    _COLONNES[_champ] += tuple(e for e in _entetes if e not in _COLONNES[_champ])
 _PAR_ENTETE = {entete: champ for champ, entetes in _COLONNES.items() for entete in entetes}
-_OUI = ("oui", "o", "yes", "y", "1", "true", "vrai", "x")
+_OUI = ("oui", "o", "yes", "y", "si", "s", "ja", "j", "1", "true", "vrai", "x")
 
 
 def _cle(entete: str) -> str:
@@ -99,7 +125,7 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
         rapport.erreurs.append(tr("Aucune colonne « Nom » (ou Objet, Article, Désignation, Produit) n'a été trouvée."))
         return rapport
 
-    etats = {sans_accents(mot): e for e in ETATS for mot in (e, donnee(e))}
+    etats = {sans_accents(e): e for e in ETATS}
     for numero, ligne in enumerate(lignes, start=2):
         brut = {champ: (ligne[i].strip() if i < len(ligne) else "") for i, champ in enumerate(champs) if champ}
         if not brut.get("nom"):
@@ -110,7 +136,7 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
         for champ in ("marque", "modele", "numero_serie", "numero_commande", "moyen_paiement",
                       "lieu_stockage", "notes", "lien"):
             if brut.get(champ):
-                achat[champ] = origine(brut[champ]) if champ == "moyen_paiement" else brut[champ]
+                achat[champ] = origine_partout(brut[champ]) if champ == "moyen_paiement" else brut[champ]
         for champ in ("date_achat", "date_reception"):
             if brut.get(champ):
                 d = lire_date(brut[champ])
@@ -133,11 +159,11 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
             achat["en_ligne"] = sans_accents(brut["en_ligne"]) in _OUI
         if brut.get("occasion"):
             valeur = sans_accents(brut["occasion"])
-            achat["occasion"] = valeur in _OUI or valeur.startswith(("occas", "used", "recond", "second"))
+            achat["occasion"] = valeur in _OUI or valeur.startswith(("occas", "used", "recond", "second", "usad", "usat", "gebrauch"))
         if brut.get("etat"):
-            achat["etat"] = etats.get(sans_accents(brut["etat"]), "en service")
+            achat["etat"] = etats.get(sans_accents(origine_partout(brut["etat"])), "en service")
         if brut.get("categorie"):
-            achat["categorie_id"] = db.id_categorie(origine(brut["categorie"]))
+            achat["categorie_id"] = db.id_categorie(origine_partout(brut["categorie"]))
         if brut.get("magasin"):
             achat["magasin_id"] = db.id_magasin(brut["magasin"])
         achats.enregistrer(db, achat)

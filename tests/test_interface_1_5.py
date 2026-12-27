@@ -143,7 +143,9 @@ def test_moyen_de_paiement_lu_ou_par_defaut(db):
 
 # --- de bout en bout ----------------------------------------------------------------------
 
-def test_fiche_creee_sans_ollama(appli, ctx, fenetre, tmp_path):  # noqa: F811
+@pytest.mark.parametrize("installe", [True, False])
+def test_fiche_creee_sans_ollama(appli, ctx, fenetre, tmp_path, monkeypatch, installe):  # noqa: F811
+    monkeypatch.setattr("inventaire.ui.traitement.ollama_installe", lambda: installe)
     ctx.traitement.deposer([facture_ugreen(tmp_path / "ugreen.pdf")])
     assert attendre(appli, lambda: not ctx.traitement.en_cours() and not ctx.ia.en_cours(), 60)
     achat = achats.lister(ctx.db)[0]
@@ -151,7 +153,8 @@ def test_fiche_creee_sans_ollama(appli, ctx, fenetre, tmp_path):  # noqa: F811
     assert achat["moyen_paiement"] == "Carte bancaire" and "Visa ····4321" in achat["notes"]
     assert achat["marque"] in (None, "") and achat["categorie_id"] is None and achat["lieu_stockage"] in (None, "")
     assert achat["numero_serie"] in (None, "") and achat["reception_a_confirmer"] == 1
-    assert any("non complétée" in t for _, _, t in hote().historique)          # dit une fois, sans bloquer
+    # Ollama installé mais arrêté : dit une fois, sans bloquer. Pas installé : rien à dire.
+    assert any("non complétée" in t for _, _, t in hote().historique) is installe
 
 
 def test_fiche_completee_par_l_ia_apres_creation(appli, ctx, fenetre, ollama, tmp_path):  # noqa: F811

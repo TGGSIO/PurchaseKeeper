@@ -13,14 +13,16 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
+import shutil
 import sqlite3
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-import requests
+from ..paresseux import requests
 from ..langues import tr
 
 URL = "http://127.0.0.1:11434"
@@ -47,6 +49,13 @@ FONCTIONS = {
 }
 
 INDISPONIBLE = tr("IA locale non disponible")
+
+
+def ollama_installe() -> bool:
+    """Ollama est-il sur cet ordinateur ? Sinon, inutile de rappeler à chaque fois que l'IA manque."""
+    return bool(shutil.which("ollama")) or any(p.exists() for p in (
+        Path(os.environ.get("LOCALAPPDATA") or "~").expanduser() / "Programs" / "Ollama" / "ollama.exe",
+        Path("/Applications/Ollama.app")))
 
 
 class IAIndisponible(Exception):

@@ -1,5 +1,13 @@
 """Textes de l'appli en anglais. La clé est le texte français écrit dans le code ; {0}, {1}… sont les valeurs."""
 
+DEFAIRE = "Undo"          # bouton qui défait ce qui vient d'être fait
+REVENIR = "Back"          # bouton de retour à l'écran d'avant (pas le renvoi d'un colis)
+REGION = "en_GB"
+MOIS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November",
+        "December"]
+MOIS_COURTS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+JOURS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
 TEXTES = {
     "mois": "months",
     "facultatif": "optional",

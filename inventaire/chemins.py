@@ -1,7 +1,7 @@
 """Emplacements des fichiers de l'appli.
 
 - dossier de base : %LOCALAPPDATA%\\PurchaseKeeper, ou InventaireDepenses s'il existe déjà (ancien nom) ; il est
-  fixe et contient config.json et le journal ;
+  fixe et contient config.json et le journal (sur Mac : ~/Library/Application Support/PurchaseKeeper) ;
 - dossier des données : par défaut le dossier de base, modifiable dans les Paramètres.
   Il contient la base SQLite et les sous-dossiers factures, photos, pieces et sauvegardes.
 
@@ -15,6 +15,8 @@ import json
 import os
 import sys
 from pathlib import Path
+
+from . import mac
 
 NOM_DOSSIER = "PurchaseKeeper"
 ANCIEN_DOSSIER = "InventaireDepenses"             # nom jusqu'à la version 3.1 : s'il existe, il reste utilisé tel quel
@@ -30,7 +32,8 @@ def dossier_base() -> Path:
     if force:
         d = Path(force)
     else:
-        racine = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        racine = str(mac.dossier_applis()) if mac.ICI else \
+            os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
         ancien = Path(racine) / ANCIEN_DOSSIER
         d = ancien if ancien.is_dir() else Path(racine) / NOM_DOSSIER
     d.mkdir(parents=True, exist_ok=True)

@@ -7,6 +7,7 @@ import shutil
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from . import outils, regles
 from .langues import tr
 
 VERSION_SCHEMA = 10
@@ -481,6 +482,8 @@ class Base:
             self._cx.close()
         self._cx = None
         self.coffre = None
+        outils.lire_date.cache_clear()
+        regles.oublier()
 
     def fermer(self) -> None:
         if self._cx is not None:

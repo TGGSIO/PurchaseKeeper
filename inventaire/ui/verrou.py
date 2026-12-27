@@ -100,12 +100,12 @@ class CleSecours(QWidget):
         definir_niveau(self.etat, "ok")
 
     def enregistrer(self) -> None:
-        defaut = Path.home() / tr("Documents") / tr("Inventaire - cle de secours.txt")
+        from .choix_fichier import choisir_enregistrement, documents
+        defaut = documents() / tr("Inventaire - cle de secours.txt")
         from .hote import hote
         if hote() is None:              # création du mot de passe : la fenêtre n'a pas encore ses pages
             self.demande_fichier.emit(defaut)
             return
-        from .choix_fichier import choisir_enregistrement
         chemin = choisir_enregistrement(tr("Enregistrer la clé de secours"), defaut, (".txt",))
         if chemin:
             self.ecrire(chemin)
@@ -286,6 +286,8 @@ class PanneauExport(Panneau):
     """Avant un export CSV / Excel : avertissement (le fichier sort de la protection de l'appli) et option
     « Chiffrer l'export avec un mot de passe »."""
 
+    passager = True
+
     def __init__(self, format_: str):
         super().__init__()
         self.setWindowTitle(tr("Exporter les dépenses"))
@@ -328,6 +330,8 @@ class PanneauExport(Panneau):
 
 class PanneauSecretSauvegarde(Panneau):
     """Restauration d'une sauvegarde chiffrée : son mot de passe (ou sa clé de secours), dans la fenêtre."""
+
+    passager = True
 
     def __init__(self):
         super().__init__()

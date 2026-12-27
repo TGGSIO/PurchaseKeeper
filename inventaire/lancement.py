@@ -14,11 +14,11 @@ from PySide6.QtCore import QProcess, QThreadPool, QTimer, Qt
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
 
-from . import NOM_APPLI, VERSION, chemins, echanges, mise_a_jour, securite
+from . import NOM_APPLI, VERSION, chemins, echanges, mac, mise_a_jour, securite
 from .base import Base, sauvegarde_auto
 from .langues import tr
 
-NOM_INSTANCE = "InventaireDepenses-instance-"
+NOM_INSTANCE = "PurchaseKeeper-" if mac.ICI else "InventaireDepenses-instance-"     # (nom court exigé sur Mac)
 
 
 def _journal(texte: str) -> None:
@@ -112,7 +112,9 @@ def _relancer(instance: InstanceUnique) -> None:
     """Redémarre l'appli (après un changement de dossier ou une restauration)."""
     instance.fermer()
     os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"     # le .exe relancé prépare ses propres fichiers
-    if getattr(sys, "frozen", False):
+    if mac.ICI and mac.relancer((chemins.VAR_DOSSIER_TEST, "INVENTAIRE_LANGUE")):
+        pass
+    elif getattr(sys, "frozen", False):
         QProcess.startDetached(sys.executable, [])
     else:
         QProcess.startDetached(sys.executable, [str(Path(__file__).resolve().parent.parent / "main.py")])

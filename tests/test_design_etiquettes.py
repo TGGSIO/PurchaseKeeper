@@ -6,7 +6,7 @@ from datetime import date, timedelta
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest  # noqa: E402
-from PySide6.QtCore import Qt, QTimer  # noqa: E402
+from PySide6.QtCore import QPoint, Qt, QTimer  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 
 from conftest import creer_achat  # noqa: E402
@@ -87,6 +87,56 @@ def test_grille_selon_la_largeur(appli, db):
     assert tout.idents() == [a["id"] for a in lignes]
     tout.remplir(lignes[:2], JOUR)                        # les étiquettes en trop disparaissent
     assert tout.idents() == [a["id"] for a in lignes[:2]]
+
+
+def test_grille_ne_fabrique_que_ce_qui_se_voit(appli, ctx):
+    """Des centaines d'achats : quelques cartes seulement existent, et ce sont toujours les bonnes."""
+    for i in range(300):
+        creer_achat(ctx.db, f"Objet {i:03}", 10, (JOUR - timedelta(days=i)).isoformat())
+    fenetre = Fenetre(ctx)
+    fenetre.resize(1000, 680)
+    fenetre.show()
+    fenetre.aller("achats")
+    page = fenetre.pages["achats"]
+    assert not page.grille.findChildren(Etiquette)                 # en liste, aucune carte
+    page.b_etiquettes.click()
+    appli.processEvents()
+    grille, barre = page.grille, page.defilement.verticalScrollBar()
+    assert len(grille.idents()) == 300
+    for valeur in (0, 500, 5000, barre.maximum(), 3000, 0):
+        barre.setValue(valeur)
+        cartes = grille.visibles()
+        assert 0 < len(grille.findChildren(Etiquette)) <= 30
+        haut = grille.mapFrom(page.defilement.viewport(), QPoint(0, 0)).y()
+        vues = {i for i in range(300) if grille._place(i).bottom() >= haut
+                and grille._place(i).top() <= haut + page.defilement.viewport().height()}
+        assert vues <= set(grille._cartes)                         # aucun trou à l'écran
+        for i, e in grille._cartes.items():
+            assert e.ident == grille.idents()[i] and e.geometry() == grille._place(i) and not e.isHidden()
+        for avant, apres in zip(cartes, cartes[1:]):
+            assert avant.nextInFocusChain() in (apres, avant.surface)       # Tab suit la grille
+    page.recherche.setText("Objet 29")
+    assert len(grille.idents()) == 13                               # 029, 129, 229, 290 à 299
+    vues = [e.ident for e in grille.visibles()]
+    assert vues == grille.idents()[:len(vues)] and len(vues) >= 6
+    page.recherche.setText("Objet 299")
+    assert [e.ident for e in grille.visibles()] == grille.idents()
+
+
+def test_carte_choisie_au_clavier_garde_sa_place(appli, ctx):
+    for i in range(200):
+        creer_achat(ctx.db, f"Objet {i:03}", 10, (JOUR - timedelta(days=i)).isoformat())
+    fenetre = Fenetre(ctx)
+    fenetre.resize(1000, 680)
+    fenetre.show()
+    fenetre.aller("achats")
+    page = fenetre.pages["achats"]
+    page.b_etiquettes.click()
+    carte = page.grille.visibles()[1]
+    carte.setFocus(Qt.FocusReason.TabFocusReason)
+    ident = carte.ident
+    page.defilement.verticalScrollBar().setValue(4000)
+    assert carte.ident == ident and fenetre.focusWidget() is carte and carte in page.grille.visibles()
 
 
 def test_ouvrir_et_fermer_sans_attendre_l_animation(appli, ctx, anime):

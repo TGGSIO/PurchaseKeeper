@@ -1,4 +1,4 @@
-"""Français et anglais : dictionnaire complet, montants, mots de la base, écrans en anglais."""
+"""Cinq langues : dictionnaires complets, montants, mots de la base, écrans traduits."""
 
 import ast
 import os
@@ -10,9 +10,10 @@ from pathlib import Path
 import pytest
 
 from inventaire import langues
-from inventaire.langues import en
+from inventaire.langues import de, en, es, it
 
 RACINE = Path(__file__).resolve().parent.parent
+TRADUITES = {"en": en, "es": es, "de": de, "it": it}
 
 
 @pytest.fixture
@@ -34,9 +35,60 @@ def test_chaque_texte_a_sa_traduction():
     assert len(vus) > 900
 
 
-def test_aucune_valeur_inventee_dans_une_traduction():
-    for francais, anglais_ in en.TEXTES.items():
-        assert set(re.findall(r"\{\d\}", anglais_)) <= set(re.findall(r"\{\d\}", francais)), anglais_
+@pytest.mark.parametrize("code", TRADUITES)
+def test_dictionnaires_complets_et_sans_valeur_inventee(code):
+    module = TRADUITES[code]
+    for nom in ("TEXTES", "DONNEES", "MOTS"):
+        assert list(getattr(module, nom)) == list(getattr(en, nom)), nom
+    assert [len(x) for x in (module.MOIS, module.MOIS_COURTS, module.JOURS)] == [12, 12, 7]
+    for francais, traduit in module.TEXTES.items():
+        assert traduit.strip(), francais
+        assert set(re.findall(r"\{\d\}", traduit)) <= set(re.findall(r"\{\d\}", francais)), traduit
+        assert "{0}" in traduit or "{0}" not in francais, traduit
+        assert francais[-1:].isspace() == traduit[-1:].isspace(), traduit       # bouts de phrase collés
+        assert francais.count("\n") == traduit.count("\n"), traduit
+
+
+@pytest.mark.parametrize("code", TRADUITES)
+def test_mots_de_la_base_dans_chaque_langue(code):
+    from inventaire.achats import MOYENS_PAIEMENT
+    from inventaire.base import CATEGORIES_DEFAUT, ETATS
+    from inventaire.sav import STATUTS
+    langues.choisir(code)
+    try:
+        noms = [c[0] if isinstance(c, (tuple, list)) else c for c in CATEGORIES_DEFAUT]
+        for mot in (*noms, *MOYENS_PAIEMENT, *ETATS, *STATUTS):
+            assert mot in TRADUITES[code].DONNEES, mot
+            assert langues.origine(langues.donnee(mot)) == mot
+        dit = {mot: langues.donnee(mot) for mot in (*noms, *MOYENS_PAIEMENT, *ETATS)}
+    finally:
+        langues.choisir("fr")
+    for mot, traduit in dit.items():                        # relu après être revenu au français
+        assert langues.origine_partout(traduit) == mot
+
+
+@pytest.mark.parametrize("code, mille, moins", [("es", "1.234,50 €", "−5 %"), ("de", "1.234,50 €", "−5 %"),
+                                                ("it", "1.234,50 €", "−5%")])
+def test_montants_espagnol_allemand_italien(code, mille, moins):
+    from inventaire.outils import decimal, euro, lire_montant, lire_saisie, pourcent
+    langues.choisir(code)
+    try:
+        assert euro(1234.5).replace("\xa0", " ") == mille and pourcent(-5).replace("\xa0", " ") == moins
+        for valeur in (0.5, 12.0, 1234.0, 1234.56, 1234567.89, -45.9):
+            assert lire_saisie(euro(valeur)) == valeur and lire_saisie(decimal(valeur)) == valeur, valeur
+        assert lire_saisie("1.234") == 1234 and lire_saisie("12.50") == 12.5 and lire_saisie("0.500") == 0.5
+        assert lire_montant("1.234") == 1.234               # la lecture des factures ne change pas avec la langue
+    finally:
+        langues.choisir("fr")
+
+
+def test_allemand_garde_les_majuscules_des_noms():
+    langues.choisir("de")
+    try:
+        assert langues.majuscule(langues.donnee("en service")) == "In Gebrauch"
+        assert langues.minuscules("Versand") == "Versand"
+    finally:
+        langues.choisir("fr")
 
 
 def test_francais_inchange_par_defaut():
@@ -87,6 +139,18 @@ def test_langue_choisie_puis_langue_de_windows(monkeypatch, tmp_path):
         langues.choisir("fr")
 
 
+def test_langue_de_windows_connue_ou_anglais(monkeypatch):
+    class Noyau:
+        numero = 0
+        def GetUserDefaultUILanguage(self):                  # noqa: N802
+            return self.numero
+    noyau = Noyau()
+    monkeypatch.setattr(langues.ctypes, "windll", type("W", (), {"kernel32": noyau})(), raising=False)
+    for numero, code in ((0x040C, "fr"), (0x0C0A, "es"), (0x0407, "de"), (0x0810, "it"), (0x0409, "en"), (0x0416, "en")):
+        noyau.numero = numero
+        assert langues.langue_de_windows() == code
+
+
 def test_ancien_dossier_des_donnees_garde(monkeypatch, tmp_path):
     from inventaire import chemins
     monkeypatch.delenv(chemins.VAR_DOSSIER_TEST, raising=False)
@@ -99,7 +163,8 @@ def test_ancien_dossier_des_donnees_garde(monkeypatch, tmp_path):
 SCRIPT = r'''
 import sys
 from inventaire import langues
-langues.choisir("en")
+code = sys.argv[2]
+langues.choisir(code)
 from PySide6.QtWidgets import QApplication, QLabel, QAbstractButton
 from inventaire import achats, chemins, demo, echanges, sav
 from inventaire.base import Base
@@ -118,10 +183,12 @@ textes = set()
 for page in ("accueil", "achats", "factures", "garanties", "depenses", "parametres"):
     f.aller(page)
     textes |= {w.text() for w in f.findChildren(QLabel)} | {w.text() for w in f.findChildren(QAbstractButton)}
-for mot in ("Home", "Purchases", "Invoices", "Warranties", "Spending", "Settings", "Data folder"):
-    assert mot in textes, mot
+if code == "en":
+    for mot in ("Home", "Purchases", "Invoices", "Warranties", "Spending", "Settings", "Data folder"):
+        assert mot in textes, mot
 for mot in ("Accueil", "Achats", "Factures", "Garanties", "Dépenses", "Réglages", "Annuler", "Enregistrer"):
-    assert mot not in textes, mot
+    assert langues.tr(mot) != mot and mot not in textes, mot
+assert f.b_langue.text() == code.upper()
 
 # Enregistrer une fiche en anglais ne traduit rien dans la base.
 avant = [dict(a) for a in db.tous("SELECT * FROM achats ORDER BY id")]
@@ -132,7 +199,7 @@ for x, y in zip(avant, apres):
     x.pop("modifie_le"); y.pop("modifie_le")
     assert {c: v for c, v in x.items() if v != y[c] and (v or y[c])} == {}, x["nom"]
 assert "Informatique" in {c["nom"] for c in db.categories()}
-assert achats.lister(db, "computers")                          # recherche dans les deux langues
+assert achats.lister(db, langues.donnee("Informatique").lower())                          # recherche dans les deux langues
 
 # Un export en anglais se réimporte avec les mots d'origine.
 annee = int(avant[0]["date_achat"][:4])
@@ -151,11 +218,33 @@ os._exit(0)
 '''
 
 
-def test_ecrans_et_base_en_anglais(tmp_path):
+@pytest.mark.parametrize("code", TRADUITES)
+def test_ecrans_et_base_traduits(tmp_path, code):
     """Dans un autre processus : les textes sont fixés au chargement."""
     (tmp_path / "d").mkdir()
     env = {**os.environ, "INVENTAIRE_DOSSIER": str(tmp_path / "d"), "QT_QPA_PLATFORM": "offscreen",
            "PYTHONPATH": str(RACINE), "PYTHONIOENCODING": "utf-8"}
-    r = subprocess.run([sys.executable, "-X", "utf8", "-B", "-c", SCRIPT, str(tmp_path / "export.csv")], env=env,
+    r = subprocess.run([sys.executable, "-X", "utf8", "-B", "-c", SCRIPT, str(tmp_path / "export.csv"), code], env=env,
                        cwd=RACINE, capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert "REUSSI" in r.stdout, r.stdout[-1500:] + r.stderr[-3000:]
+
+
+@pytest.mark.parametrize("code", ["de", "es", "it"])
+def test_choix_de_fichier_ouvert_dans_toutes_les_langues(tmp_path, monkeypatch, code):
+    """Le dossier Documents porte un nom traduit à l'écran, mais pas sur le disque."""
+    from PySide6.QtWidgets import QApplication
+    from inventaire import chemins
+    from inventaire.ui.choix_fichier import PanneauChoixFichier, documents
+    monkeypatch.setenv(chemins.VAR_DOSSIER_TEST, str(tmp_path))
+    assert QApplication.instance() or QApplication([])
+    langues.choisir(code)
+    try:
+        assert documents().is_dir()
+        panneau = PanneauChoixFichier("x", (".pdf",))
+        assert panneau.dossier_actuel.text() == str(documents())
+        panneau._parent()
+        assert panneau.dossier_actuel.text() == str(documents().parent)
+        assert not [p.name for p in (RACINE / "inventaire").rglob("*.py")
+                    if '/ tr("Documents")' in p.read_text(encoding="utf-8")]
+    finally:
+        langues.choisir("fr")

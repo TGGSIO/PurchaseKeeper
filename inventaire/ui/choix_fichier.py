@@ -18,7 +18,14 @@ from .composants import bouton, colonne, etiquette, executer, rangee
 from . import theme
 from .controles import image_icone
 from .hote import Panneau
+from .. import mac
 from ..langues import tr
+
+
+def documents() -> Path:
+    """Le vrai dossier Documents (son nom affiché est traduit, pas celui du disque), sinon le dossier personnel."""
+    chemin = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)
+    return Path(chemin) if chemin and Path(chemin).is_dir() else Path.home()
 
 
 def _raccourcis() -> list[tuple[str, Path]]:
@@ -31,6 +38,8 @@ def _raccourcis() -> list[tuple[str, Path]]:
         chemin = QStandardPaths.writableLocation(emplacement)
         if chemin and Path(chemin).is_dir():
             lieux.append((libelle, Path(chemin)))
+    if mac.ICI:
+        return [*lieux, *((d.name, d) for d in mac.racines()), (tr("Disque {0}", "Mac"), Path("/"))]
     for disque in QDir.drives():
         chemin = Path(disque.absoluteFilePath())
         lieux.append((tr("Disque {0}", str(chemin)[:2]), chemin))
@@ -69,6 +78,8 @@ class ModeleFichiers(QFileSystemModel):
 
 class PanneauChoixFichier(Panneau):
     """Arborescence des dossiers et fichiers, filtrée sur les extensions utiles."""
+
+    passager = True
 
     def __init__(self, titre: str, extensions: tuple[str, ...] = (), mode: str = "ouvrir", plusieurs: bool = False,
                  depart: Path | None = None, nom_defaut: str = ""):
@@ -140,7 +151,7 @@ class PanneauChoixFichier(Panneau):
             espace=12))
         self.layout().setContentsMargins(22, 0, 22, 18)
         self.layout().setStretch(2, 1)
-        self.aller(depart if depart and depart.exists() else Path.home() / tr("Documents"))
+        self.aller(depart if depart and depart.exists() else documents())
 
     # --- navigation -------------------------------------------------------------------------
 

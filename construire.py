@@ -29,8 +29,11 @@ DIST = RACINE / "dist"
 BACKUPS = RACINE / "backups"
 PROVISOIRE = RACINE / "build" / "nouveau"
 SOURCES = ("inventaire", "tests", "outils", "ressources", "main.py", "construire.py", "requirements.txt",
-           "README.md", "LICENSE")
+           "construire_mac.sh", "README.md", "LICENSE")
 BACKUPS_GARDES = 6
+# Le .exe se décompresse à chaque ouverture : ce que l'appli n'utilise jamais (dessin 3D, moteurs d'affichage de secours)
+# n'y est pas mis, pour qu'elle s'ouvre plus vite.
+INUTILES = ("opengl32sw.dll", "qdirect2d.dll", "qminimal.dll", "qtuiotouchplugin.dll", "Qt6Pdf.dll", "qpdf.dll")
 
 sys.path.insert(0, str(RACINE))
 from inventaire import VERSION  # noqa: E402
@@ -50,14 +53,13 @@ def lancer_tests() -> None:
 def compiler() -> Path:
     etape("2. Compilation PyInstaller (--noconsole --onefile)")
     shutil.rmtree(PROVISOIRE, ignore_errors=True)
-    commande = [
-        sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--noconsole", "--onefile",
+    options = [
+        "--noconsole", "--onefile",
         "--name", NOM, "--icon", str(RACINE / "ressources" / "icone.ico"),
         "--add-data", f"{RACINE / 'ressources' / 'tessdata'}{os.pathsep}ressources/tessdata",
         "--add-data", f"{RACINE / 'ressources' / 'icone.ico'}{os.pathsep}ressources",
         "--add-data", f"{RACINE / 'ressources' / 'illustrations'}{os.pathsep}ressources/illustrations",
         "--add-data", f"{RACINE / 'ressources' / 'police'}{os.pathsep}ressources/police",
-        "--distpath", str(PROVISOIRE), "--workpath", str(RACINE / "build" / "travail"),
         "--specpath", str(RACINE / "build"),
         # Bibliothèques qui chargent leurs modules à la demande : PyInstaller ne les voit pas tout seul.
         "--collect-submodules", "keyring.backends",
@@ -67,8 +69,18 @@ def compiler() -> Path:
         # Modules lourds dont l'appli n'a pas besoin.
         "--exclude-module", "tkinter", "--exclude-module", "numpy", "--exclude-module", "PIL",
         "--exclude-module", "pytest", "--exclude-module", "PySide6.QtQml", "--exclude-module", "PySide6.QtQuick",
+        "--exclude-module", "setuptools", "--exclude-module", "lxml", "--exclude-module", "qh3",
+        "--exclude-module", "caldav", "--exclude-module", "icalendar", "--exclude-module", "niquests",
         str(RACINE / "main.py"),
     ]
+    recette = RACINE / "build" / f"{NOM}.spec"
+    if subprocess.run([sys.executable, "-m", "PyInstaller.utils.cliutils.makespec", *options], cwd=RACINE).returncode == 0:
+        texte = recette.read_text(encoding="utf-8")
+        assert texte.count("pyz = PYZ(") == 1
+        recette.write_text(texte.replace("pyz = PYZ(", f"a.binaries = [b for b in a.binaries if b[0].replace(chr(92), "
+                                         f"'/').rsplit('/', 1)[-1] not in {INUTILES!r}]\npyz = PYZ("), encoding="utf-8")
+    commande = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", str(PROVISOIRE),
+                "--workpath", str(RACINE / "build" / "travail"), str(recette)]
     if subprocess.run(commande, cwd=RACINE).returncode != 0:
         sys.exit("La compilation a échoué : l'ancien .exe n'est pas touché.")
     exe = PROVISOIRE / f"{NOM}.exe"

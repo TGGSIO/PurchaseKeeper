@@ -142,7 +142,7 @@ def remplir(db: Base, aujourd_hui: date | None = None) -> None:
     db.modifier("categories", cat["Informatique"], {"budget": 400})
     db.modifier("categories", cat["Audio / voiture"], {"budget": 300})
 
-    if langues.anglais():
+    if langues.langue != "fr":
         for francais, nom in ANGLAIS.items():
             db.executer("UPDATE achats SET nom = ? WHERE nom = ?", (nom, francais))
         for francais, lieu in (("Bureau", "Office"), ("Cave", "Cellar")):
