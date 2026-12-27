@@ -207,7 +207,8 @@ class FauxShip24:
 # --- Essai complet, comme pour le .exe ----------------------------------------------------
 
 def test_essai_automatique_de_toute_l_appli(tmp_path):
-    environnement = {**os.environ, "INVENTAIRE_DOSSIER": str(tmp_path / "donnees"), "QT_QPA_PLATFORM": "offscreen"}
+    environnement = {**os.environ, "INVENTAIRE_DOSSIER": str(tmp_path / "donnees"), "QT_QPA_PLATFORM": "offscreen",
+                     "INVENTAIRE_LANGUE": "fr"}
     sortie = tmp_path / "captures"
     essai = subprocess.run([sys.executable, str(RACINE / "main.py"), "--demo", "--autotest", str(sortie)],
                            env=environnement, capture_output=True, timeout=240)
