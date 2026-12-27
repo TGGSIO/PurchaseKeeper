@@ -26,10 +26,12 @@ jobs:
       - name: Fabriquer l'appli et l'image disque
         run: bash construire_mac.sh
       - name: L'appli fabriquée marche
+        timeout-minutes: 8
         run: bash outils/essai_mac.sh captures
       - name: Tests
         if: always()
-        run: QT_QPA_PLATFORM=offscreen python -m pytest tests -q -p no:cacheprovider
+        timeout-minutes: 12
+        run: bash outils/tests_mac.sh captures
       - uses: actions/upload-artifact@v5
         if: always()
         with:

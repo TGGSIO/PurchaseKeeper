@@ -7,6 +7,7 @@ rapport JSON, puis quitte avec le code 0 si tout s'est bien passé.
 
 from __future__ import annotations
 
+import faulthandler
 import json
 import tempfile
 import time
@@ -403,13 +404,26 @@ def essai_version_1_7(appli: QApplication, ctx, fenetre, rapport: dict, capturer
 
 
 def lancer(appli: QApplication, ctx, fenetre, sortie: Path) -> int:
+    """Si l'essai reste bloqué, « blocage.txt » dit à quelle ligne (réécrit toutes les 60 secondes)."""
+    sortie.mkdir(parents=True, exist_ok=True)
+    trace = sortie / "blocage.txt"
+    with open(trace, "w", encoding="utf-8") as f:
+        faulthandler.dump_traceback_later(60, repeat=True, file=f)
+        try:
+            code = _lancer(appli, ctx, fenetre, sortie)
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+    trace.unlink(missing_ok=True)
+    return code
+
+
+def _lancer(appli: QApplication, ctx, fenetre, sortie: Path) -> int:
     from .factures import lecture
     from .ui.dialogues import DialogueAchat, DialoguePanne, DialogueSAV
     from .ui import mouvement
     from .ui.fenetre import MENU
     from .ui.pages.factures import DialogueVerification, analyser
 
-    sortie.mkdir(parents=True, exist_ok=True)
     rapport: dict = {"pages": [], "dialogues": [], "erreurs": [], "ocr": list(lecture.etat_ocr())}
 
     def capturer(widget, nom: str) -> None:

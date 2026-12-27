@@ -13,7 +13,11 @@ file "$PROG"
 # Toute l'appli : pages, fiches, facture PDF et facture en image, verrouillage
 export INVENTAIRE_DOSSIER="$BOITE/essai"
 INVENTAIRE_LANGUE=fr "$PROG" --demo --autotest "$SORTIE/autotest" & P=$!
-for i in $(seq 240); do kill -0 $P 2>/dev/null || break; sleep 1; done
+for i in $(seq 200); do kill -0 $P 2>/dev/null || break; sleep 1; done
+if kill -0 $P 2>/dev/null; then                    # bloqué : où ?
+  sample $P 2 -file "$SORTIE/bloque.txt" >/dev/null 2>&1
+  tail -n 60 "$SORTIE/autotest/blocage.txt"; ls -t "$SORTIE/autotest" | head -3
+fi
 kill $P 2>/dev/null; wait $P; ok $? "essai automatique de toute l'appli"
 python3 - "$SORTIE/autotest/rapport.json" <<'P'
 import json, sys
