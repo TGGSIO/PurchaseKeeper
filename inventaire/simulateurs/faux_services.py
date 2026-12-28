@@ -13,8 +13,16 @@ import threading
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import TCPServer
 
 from .faux_modele import FauxModele
+
+
+class _Serveur(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        """Sans chercher le nom de l'ordinateur sur le réseau : macOS demanderait l'accès au réseau local."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 class FauxServices:
@@ -145,7 +153,7 @@ class FauxServices:
                     return self._json(201, {"data": {"tracker": suivi}})
                 self._json(404, {})
 
-        self._serveur = ThreadingHTTPServer(("127.0.0.1", 0), Traitement)
+        self._serveur = _Serveur(("127.0.0.1", 0), Traitement)
         self._serveur.handle_error = lambda *arguments: None    # client qui raccroche : sans importance ici
         self.url = f"http://127.0.0.1:{self._serveur.server_address[1]}"
         self.webhook = f"{self.url}/api/webhooks/123456789012345678/abc-DEF_123"

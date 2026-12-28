@@ -191,6 +191,7 @@ def test_police_des_pdf_sur_mac(monkeypatch):
         for code, premiere in (("ru", "Helvetica Neue"), ("ar", "Helvetica Neue"), ("fr", "Inter 700"), ("ja", "Inter 700")):
             langues.choisir(code)
             assert dossiers_pdf._Feuille.fonte(26, 700).families()[0] == premiere, code
+            assert dossiers_pdf._Feuille.fonte(11, 600).weight() == (700 if code in ("ru", "ar") else 600), code
     finally:
         langues.choisir("fr")
 

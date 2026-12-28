@@ -289,6 +289,7 @@ class _Feuille:
         f = QFont([f"{nom} {poids}" for nom in familles if poids > 400 and nom.startswith("Inter")] + familles)
         if mac.ICI and not familles[0].startswith("Inter"):      # la police de macOS est variable elle aussi
             f.setFamilies(["Helvetica Neue", *familles])
+            poids = 700 if poids >= 600 else poids               # elle n'a pas de demi-gras
         f.setPointSizeF(taille)
         if langues.langue not in ("hi", "bn", "ta"):    # la police indienne de Windows a ce défaut : jamais de gras
             f.setWeight(QFont.Weight(poids))
