@@ -2,6 +2,7 @@
 
 import os
 import re
+import unicodedata
 from datetime import date
 from pathlib import Path
 
@@ -26,7 +27,7 @@ SECRET = "Un vélo très bleu 2026"
 
 @pytest.fixture(autouse=True)
 def police(appli):  # noqa: F811
-    theme.charger_police()
+    theme.charger_police_pdf()
 
 
 def fichier_pdf(chemin: Path, textes, angles=None, **options) -> Path:
@@ -173,6 +174,16 @@ def test_dossier_de_panne(db, tmp_path):
     assert "FACTURE ORIGINALE" in d[1].get_text()
 
 
+def test_gras_et_normal_dans_le_pdf(db):
+    """La 3.5.0 écrivait le titre en maigre et la lettre en gras : Qt confondait les graisses d'Inter."""
+    ident = creer_achat(db, "Radio", 20, date.today().isoformat())
+    d = ouvrir(dossiers_pdf.panne(dossiers_pdf.preparer_panne(db, ident, "Objet : panne\n\nBonjour,\nElle est en panne.")))
+    fontes = {s["text"].strip(): s["font"] for b in d[0].get_text("dict")["blocks"] for l in b.get("lines", ())
+              for s in l["spans"]}
+    titre, lettre = fontes[langues.tr("Demande de prise en charge sous garantie")], fontes["Bonjour,"]
+    assert "700" in titre and ("400" in lettre or "Regular" in lettre) and "600" in fontes["Objet : panne"], fontes
+
+
 def test_panne_hors_garantie_et_message_tres_long(db):
     ident = creer_achat(db, "Radio", 20, "2015-01-01")
     p = dossiers_pdf.preparer_panne(db, ident, "Bonjour,\n" + "Longue histoire. " * 900 + "\n" + "m" * 700 + "\nFIN")
@@ -182,7 +193,7 @@ def test_panne_hors_garantie_et_message_tres_long(db):
         assert all(m[2] <= 556 and m[3] <= 820 for m in q.get_text("words"))
 
 
-@pytest.mark.parametrize("code", ["fr", "en", "es", "de", "it"])
+@pytest.mark.parametrize("code", langues.LANGUES)
 def test_les_deux_dossiers_dans_chaque_langue(db, tmp_path, code):
     ident = creer_achat(db, "Radio", 20, date.today().isoformat())
     lier(db, fichier_pdf(tmp_path / "f.pdf", ["X"]), ident)
@@ -190,8 +201,11 @@ def test_les_deux_dossiers_dans_chaque_langue(db, tmp_path, code):
     try:
         a = ouvrir(dossiers_pdf.assurance(tout(db)))
         p = ouvrir(dossiers_pdf.panne(dossiers_pdf.preparer_panne(db, ident, sav.fiche_panne(db, ident)["message"])))
-        assert langues.tr("Inventaire de mes biens") in a[0].get_text()
-        assert sav.phrase_facture(jointe=True)[:20] in p[0].get_text()
+        titre = langues.tr("Inventaire de mes biens")
+        assert len(a) >= 2 and len(p) >= 2
+        if code != "vi" and all("LATIN" in unicodedata.name(c) for c in titre if c.isalpha()):
+            # les autres écritures viennent des polices de Windows, absentes de cet essai sans écran
+            assert titre in a[0].get_text() and sav.phrase_facture(jointe=True)[:20] in p[0].get_text()
         for d in (a, p):
             assert all(m[0] >= 40 and m[2] <= 556 for q in d for m in q.get_text("words"))
     finally:

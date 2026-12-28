@@ -11,9 +11,10 @@ from PySide6.QtWidgets import QAbstractButton, QScrollArea, QSizePolicy, QWidget
 from .. import achats
 from ..outils import date_fr, euro
 from . import theme
+from .envers import miroir
 from .composants import Rendu, dessiner_jauge
 from .controles import Surface, au_clavier, dessiner_icone, ecrire, icone_categorie, peintre, rond, anneau
-from ..langues import donnee, suite, tr
+from ..langues import de_droite_a_gauche, donnee, suite, tr
 
 ECART = 14                   # entre deux cartes
 HAUTEUR = 204
@@ -110,6 +111,7 @@ class Jauge(QWidget):
 
     def paintEvent(self, _):                            # noqa: N802
         p = peintre(self)
+        miroir(p, self.rect())
         dessiner_jauge(p, QRectF(self.rect()), self.part, self.niveau)
         p.end()
 
@@ -190,6 +192,7 @@ class Etiquette(QAbstractButton):
 
     def _dessiner(self, p) -> None:
         w, h = self.width(), self.height()
+        miroir(p, self.rect())
         if self.underMouse():
             rond(p, QRectF(5, 5, w - 10, h - 10), 10, "remplissage")
         if self.hasFocus() and self._clavier:
@@ -241,6 +244,8 @@ class GrilleEtiquettes(QWidget):
 
     def _place(self, i: int) -> QRect:
         x = round((i % self._colonnes) * (self._largeur + ECART))
+        if de_droite_a_gauche():
+            x = self.width() - x - round(self._largeur)
         return QRect(x, (i // self._colonnes) * (HAUTEUR + ECART), round(self._largeur), HAUTEUR)
 
     def _placer(self) -> None:

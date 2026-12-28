@@ -14,6 +14,7 @@ from .. import NOM_APPLI, chemins, migration_securite, securite
 from . import theme
 from .composants import bouton, colonne, definir_niveau, etiquette, rangee
 from .controles import Defilement, Fond, Interrupteur
+from .envers import numero
 from .hote import Panneau
 from .illustrations import Illustration
 from ..langues import revenir, tr
@@ -389,7 +390,7 @@ class EcranVerrou(QStackedWidget):
             rangee(None, bouton(tr("Mot de passe oublié ? Utiliser la clé de secours"), lambda: self._mode(1), lien=True),
                    None)))
 
-        self.secours = QLineEdit()
+        self.secours = numero(QLineEdit())
         self.secours.setPlaceholderText("XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX")
         self.nouveau = NouveauMotDePasse(tr("Nouveau mot de passe (10 caractères au moins)"))
         self.etat_secours = etiquette("", retour_ligne=True)

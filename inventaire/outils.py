@@ -29,6 +29,12 @@ _MOIS_TEXTE = {
 }
 
 
+# Lettres barrées ou sans point que la décomposition Unicode laisse telles quelles.
+_LETTRES = str.maketrans({"ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ı": "i"})
+# Séparateurs des claviers arabes et persans ; Python lit déjà les chiffres de toutes les écritures.
+_SEPARATEURS = str.maketrans({"٫": ".", "٬": "", "،": ","})
+
+
 def sans_accents(texte: str) -> str:
     """Minuscules sans accents, pour comparer et chercher."""
     if not texte or texte.isascii():
@@ -39,8 +45,14 @@ def sans_accents(texte: str) -> str:
 @lru_cache(maxsize=16384)
 def _sans_accents(texte: str) -> str:
     """Les mêmes textes reviennent à chaque lettre tapée dans la recherche : ils ne sont préparés qu'une fois."""
-    decompose = unicodedata.normalize("NFKD", texte)
+    decompose = unicodedata.normalize("NFKD", texte.translate(_LETTRES))
     return "".join(c for c in decompose if not unicodedata.combining(c)).lower()
+
+
+def _chiffres(texte: str) -> str:
+    """« 1,234.50 » écrit comme dans la langue choisie."""
+    milliers, virgule = langues.formats()[:2]
+    return texte.replace(",", "\0").replace(".", virgule).replace("\0", milliers)
 
 
 def euro(montant: float | None, decimales: bool = True) -> str:
@@ -48,26 +60,22 @@ def euro(montant: float | None, decimales: bool = True) -> str:
     if montant is None:
         return "—"
     montant = round(montant, 2 if decimales else 0) + 0.0          # (+ 0.0 : jamais « -0,00 € »)
-    texte = f"{montant:,.2f}" if decimales else f"{montant:,.0f}"
-    if langues.anglais():
-        return "−€" + texte[1:] if texte.startswith("-") else "€" + texte
-    milliers = " " if langues.langue == "fr" else "."
-    return texte.replace(",", " ").replace(".", ",").replace(" ", milliers) + " €"
+    texte = langues.formats()[2].format(_chiffres(f"{abs(montant):,.2f}" if decimales else f"{abs(montant):,.0f}"))
+    if montant >= 0:
+        return texte
+    return MOINS + texte if texte.startswith("€") else "-" + texte
 
 
 def pourcent(valeur: float | None) -> str:
     if valeur is None:
         return "—"
-    unite = "%" if langues.langue in ("en", "it") else "\u00a0%"
-    return f"{round(valeur, 0) + 0.0:+.0f}{unite}".replace("-", "−")
+    signe, chiffres = f"{round(valeur, 0) + 0.0:+.0f}"[0], f"{abs(round(valeur, 0)):.0f}"
+    return signe.replace("-", MOINS) + langues.formats()[3].format(chiffres)
 
 
 def decimal(valeur: float | None, format_: str = ".2f") -> str:
     """Nombre tel qu'il s'écrit dans un champ : « 12,50 », ou « 12.50 » en anglais."""
-    if valeur is None:
-        return ""
-    texte = format(valeur, format_)
-    return texte if langues.anglais() else texte.replace(".", ",")
+    return "" if valeur is None else _chiffres(format(valeur, format_))
 
 
 def en_date(valeur) -> date | None:
@@ -100,7 +108,8 @@ def date_longue(valeur) -> str:
     d = en_date(valeur)
     if not d:
         return "—"
-    return f"{JOURS[d.weekday()]} {d.day} {MOIS[d.month - 1]} {d.year}"
+    modele = getattr(langues.module, "DATE_LONGUE", "{0} {1} {2} {3}")          # jour, numéro, mois, année
+    return modele.format(JOURS[d.weekday()], d.day, MOIS[d.month - 1], d.year)
 
 
 def _annee_4(annee: int) -> int:
@@ -172,6 +181,7 @@ def lire_date(texte: str) -> date | None:
 _RE_MONTANT = re.compile(r"-?\d{1,3}(?:[   .,]?\d{3})*(?:[.,]\d{1,2})?")
 
 
+MOINS = "−"
 MONTANT_MAXIMUM = 1e12          # au-delà, ce n'est pas un prix (code-barres, touche restée enfoncée)
 
 
@@ -216,6 +226,8 @@ def lire_montant(texte) -> float | None:
 def lire_saisie(texte) -> float | None:
     """Montant tapé dans l'appli : mille deux cent trente-quatre s'écrit « 1,234 » en anglais et « 1.234 » en
     espagnol, en allemand et en italien."""
+    if isinstance(texte, str):
+        texte = texte.translate(_SEPARATEURS)
     if langues.langue != "fr" and isinstance(texte, str):
         s = re.escape(langues.milliers())
         texte = re.sub(rf"(?<![\d.,])[1-9]\d{{0,2}}(?:{s}\d{{3}})+(?!\d)",
@@ -224,9 +236,9 @@ def lire_saisie(texte) -> float | None:
 
 
 def pluriel(nombre: int, mot: str, mot_pluriel: str | None = None) -> str:
-    traduit = langues.mots(mot)
+    traduit = langues.compter(nombre, mot)
     if traduit:
-        return f"{nombre} {traduit[0 if abs(nombre) == 1 else 1]}"
+        return traduit
     if abs(nombre) > 1:
         return f"{nombre} {mot_pluriel or mot + 's'}"
     return f"{nombre} {mot}"
@@ -234,7 +246,8 @@ def pluriel(nombre: int, mot: str, mot_pluriel: str | None = None) -> str:
 
 def nom_fichier_sur(nom: str, longueur: int = 80) -> str:
     """Nom de fichier sans caractères interdits sous Windows."""
-    propre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", nom).strip(" .")
+    propre = re.sub(r"[\u2066-\u2069]", "", nom)                 # marques invisibles des textes en arabe
+    propre = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", propre).strip(" .")
     if len(propre) > longueur:                    # nom trop long : on raccourcit le nom, jamais l'extension
         debut, point, extension = propre.rpartition(".")
         if point and 0 < len(extension) <= 10:

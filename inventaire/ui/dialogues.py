@@ -20,6 +20,7 @@ from .composants import (Champ, ChampChoix, ChampDate, ChampEntier, ChampMontant
                          carte_liste, colonne, confirmer, definir_niveau, etiquette, executer, informer, rangee,
                          zone_defilante)
 from .controles import Bouton, Carte, Entree, Groupe, Interrupteur, MenuFlou, Onglets
+from .envers import numero
 from . import theme
 from .etiquettes import Jauge, part_restante
 from .fichiers import EXTENSIONS_FACTURES, EXTENSIONS_IMAGES, ZoneFichiers, pixmap, voir_fichier
@@ -165,13 +166,13 @@ class DialogueAchat(Panneau):
         self.categorie = ChampChoix(choix_categories(self.db), a.get("categorie_id"))
         self.marque = QLineEdit(a.get("marque") or "")
         self.modele = QLineEdit(a.get("modele") or "")
-        self.numero_serie = QLineEdit(a.get("numero_serie") or "")
+        self.numero_serie = numero(QLineEdit(a.get("numero_serie") or ""))
         self.prix = ChampMontant(a.get("prix_ttc"))
         self.tva = ChampMontant(a.get("tva"), indication=tr("facultatif"))
         self.date_achat = ChampDate(a.get("date_achat") or (None if self.achat_id else date.today()))
         self.date_reception = ChampDate(a.get("date_reception"))
         self.magasin = ChampChoix(choix_magasins(self.db), a.get("magasin_id"), modifiable=True)
-        self.numero_commande = QLineEdit(a.get("numero_commande") or "")
+        self.numero_commande = numero(QLineEdit(a.get("numero_commande") or ""))
         self.paiement = ChampChoix([("", "")] + [(m, donnee(m)) for m in achats.MOYENS_PAIEMENT],
                                    a.get("moyen_paiement") or "", modifiable=True)
         self.en_ligne = Interrupteur(tr("Achat en ligne ou à distance"), tr("Ouvre le droit de retour de 14 jours"))

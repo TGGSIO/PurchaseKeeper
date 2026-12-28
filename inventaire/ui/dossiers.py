@@ -30,7 +30,7 @@ def demander_emplacement(titre: str, nom: str) -> Path | None:
 
 def creer(ctx, titre: str, fabriquer, chemin: Path, protege: bool = False, quand_fini=None) -> None:
     """`fabriquer()` renvoie le PDF, sans toucher à la base. `quand_fini(reussi)` est appelé avant l'ouverture."""
-    theme.charger_police()                 # dans le fil principal ; sans elle, le PDF serait écrit en Segoe UI
+    theme.charger_police_pdf()                 # dans le fil principal ; sans elle, le PDF serait écrit en Segoe UI
 
     def travail():
         resultat = fabriquer()

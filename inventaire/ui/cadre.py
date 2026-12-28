@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QAbstractButton, QAbstractItemView, QLineEdit, QMa
 from . import echelle, theme
 from .. import mac
 from .controles import Flottant, peintre
-from ..langues import tr
+from ..langues import de_droite_a_gauche, tr
 
 HAUT = 40                     # bande du haut par laquelle on déplace la fenêtre
 BORD = 6                      # épaisseur des bords à saisir pour redimensionner
@@ -73,7 +73,7 @@ class BoutonsFenetre(QWidget):
         self.agrandir = _BoutonFenetre("agrandir", tr("Agrandir"), self)
         self.fermer = _BoutonFenetre("fermer", tr("Fermer"), self)
         for i, b in enumerate((self.reduire, self.agrandir, self.fermer)):
-            b.move(46 * i, 0)
+            b.move(46 * (2 - i if de_droite_a_gauche() else i), 0)
         self.setFixedSize(138, 34)
         self.reduire.clicked.connect(fenetre.showMinimized)
         self.agrandir.clicked.connect(fenetre.basculer_taille)
@@ -105,7 +105,7 @@ class FenetreSansBarre(QMainWindow):
         self.showNormal() if self.isMaximized() else self.showMaximized()
 
     def boutons_devant(self) -> None:
-        self.boutons_fenetre.move(self.width() - self.boutons_fenetre.width(), 0)
+        self.boutons_fenetre.move(0 if de_droite_a_gauche() else self.width() - self.boutons_fenetre.width(), 0)
         self.boutons_fenetre.raise_()
         if Flottant.en_cours is not None:
             Flottant.en_cours.raise_()

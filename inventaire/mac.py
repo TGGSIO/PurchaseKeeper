@@ -135,7 +135,7 @@ def disque_physique(dossier: Path) -> int | None:
 
 # --- Textes ----------------------------------------------------------------------------------------
 
-_PRECIS = {                                       # phrases qui parlent de Windows : (fr, en, es, de, it)
+_PRECIS = {                                       # phrases qui parlent de Windows : (fr, en, es, de, it) ; ailleurs, « MAC »
     "Notification au démarrage de Windows, même appli fermée. Le nom de l'objet n'y figure pas.": (
         "Notification à l'ouverture de votre session, même appli fermée. Le nom de l'objet n'y figure pas.",
         "Notification when you log in, even if the app is closed. It does not show the name of the object.",
@@ -176,14 +176,18 @@ _PRECIS = {                                       # phrases qui parlent de Windo
 _TOUCHE = re.compile(r"\b(?:Ctrl|Strg)(?= ?\+)")
 
 
-def adapter(textes: dict[str, str], cles, langue: str) -> dict[str, str]:
+def adapter(textes: dict[str, str], cles, langue: str, precis=None) -> dict[str, str]:
     """Les textes de l'appli pour un Mac : « Cmd » au lieu de « Ctrl », « Mac » au lieu de « PC ».
-    `cles` : tous les textes français de l'appli (`textes` est vide quand la langue est le français)."""
-    rang = ("fr", "en", "es", "de", "it").index(langue)
+    `cles` : tous les textes français de l'appli (`textes` est vide quand la langue est le français).
+    `precis` : les phrases de _PRECIS dans une langue qui n'est pas ici, prises dans son fichier."""
+    if precis is None:
+        rang = ("fr", "en", "es", "de", "it").index(langue)
+        precis = [phrases[rang] for phrases in _PRECIS.values()]
+    phrases = dict(zip(_PRECIS, precis, strict=True))
     adaptes = dict(textes)
     for cle in cles:
         avant = textes.get(cle, cle)
-        apres = _PRECIS[cle][rang] if cle in _PRECIS else re.sub(r"\bPC\b", "Mac", _TOUCHE.sub("Cmd", avant))
+        apres = phrases[cle] if cle in phrases else re.sub(r"\bPC\b", "Mac", _TOUCHE.sub("Cmd", avant))
         if apres != avant:
             adaptes[cle] = apres
     return adaptes

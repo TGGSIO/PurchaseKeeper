@@ -13,7 +13,9 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (QAbstractButton, QButtonGroup, QCheckBox, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit,
                                QPlainTextEdit, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from . import mouvement, theme
+from . import envers, mouvement, theme
+from .envers import miroir, redresser
+from .. import langues
 from ..langues import origine, tr
 
 LARGEUR_PAGE = 700                       # contenu d'une page, au plus
@@ -103,6 +105,8 @@ def _image(nom: str, pixels: int, teinte: str, epaisseur: float) -> QPixmap:
 def image_icone(nom: str, taille: float, teinte: str = "secondaire", epaisseur: float = 1.5,
                 ratio: float = 1.0) -> QPixmap:
     couleur = theme.couleurs.get(teinte, teinte)
+    if langues.de_droite_a_gauche():
+        nom = {"droite": "gauche", "gauche": "droite"}.get(nom, nom)
     image = QPixmap(_image(nom, max(1, round(taille * ratio)), couleur, epaisseur))
     image.setDevicePixelRatio(ratio)
     return image
@@ -111,7 +115,10 @@ def image_icone(nom: str, taille: float, teinte: str = "secondaire", epaisseur: 
 def dessiner_icone(p: QPainter, nom: str, x: float, y: float, taille: float, teinte: str = "secondaire",
                    epaisseur: float = 1.5) -> None:
     ratio = p.device().devicePixelRatioF()
+    p.save()
+    redresser(p, QRectF(x, y, taille, taille))
     p.drawPixmap(QPointF(x, y), image_icone(nom, taille, teinte, epaisseur, ratio))
+    p.restore()
 
 
 class Icone(QWidget):
@@ -157,9 +164,13 @@ def ecrire(p: QPainter, r: QRectF, texte: str, fonte, couleur: str = "texte",
     """Écrit sur une ligne, avec « … » si c'est trop long. Renvoie la largeur utilisée."""
     mesure = QFontMetricsF(fonte)
     court = mesure.elidedText(texte, Qt.TextElideMode.ElideRight, r.width() + 0.5)
+    p.save()
+    cote = envers.cote(p, cote, court)
+    redresser(p, r)
     p.setFont(fonte)
     p.setPen(theme.couleur(couleur))
     p.drawText(r, cote | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine, court)
+    p.restore()
     return min(mesure.horizontalAdvance(court), r.width())
 
 
@@ -271,11 +282,12 @@ class _BoutonMenu(Bouton):
 
     def __init__(self, texte: str):
         super().__init__(texte)
-        self.setStyleSheet("padding-right: 26px;")
+        self.setStyleSheet("padding-right: 26px;")      # de droite à gauche, Qt change lui-même ce côté
 
     def paintEvent(self, evenement):                    # noqa: N802
         super().paintEvent(evenement)
         p = peintre(self)
+        miroir(p, self.rect())
         dessiner_icone(p, "choix", self.width() - 23, (self.height() - 15) / 2, 15, "secondaire", 1.9)
         p.end()
 
@@ -355,6 +367,7 @@ class BoutonCode(BoutonIcone):
         if self._clavier:
             anneau(p, r, 9)
         teinte = "texte" if survol else "secondaire"
+        miroir(p, self.rect())
         ecrire(p, QRectF(12, 0, self._large + 1, self.height()), self.text(), self._fonte, teinte)
         dessiner_icone(p, self.icone, 12 + self._large + 6, (self.height() - self.taille) / 2, self.taille, teinte,
                        self.epaisseur)
@@ -416,6 +429,16 @@ class Interrupteur(QCheckBox):
     def minimumSizeHint(self) -> QSize:                 # noqa: N802
         return QSize(self.LARGEUR + (120 if self.text() else 4), self.HAUTEUR + 4)
 
+    @staticmethod
+    def _ecrire(p: QPainter, r: QRectF, texte: str, px: float, couleur: str) -> None:
+        p.save()
+        cote = envers.cote(p, Qt.AlignmentFlag.AlignLeft, texte)
+        redresser(p, r)
+        p.setFont(theme.police(px))
+        p.setPen(theme.couleur(couleur))
+        p.drawText(r, cote | Qt.TextFlag.TextWordWrap, texte)
+        p.restore()
+
     def hitButton(self, point: QPoint) -> bool:         # noqa: N802
         return self.rect().contains(point)
 
@@ -425,17 +448,14 @@ class Interrupteur(QCheckBox):
 
     def paintEvent(self, _):                            # noqa: N802
         p = peintre(self)
+        miroir(p, self.rect())
         if self.text():
             texte, aide = self._hauteur_texte(self.width())
             y = (self.height() - texte - aide - (3 if aide else 0)) / 2
             large = self.width() - self.LARGEUR - 16
-            p.setFont(theme.police(14))
-            p.setPen(theme.couleur("texte" if self.isEnabled() else "desactive"))
-            p.drawText(QRectF(0, y, large, texte + 2), Qt.TextFlag.TextWordWrap, self.text())
+            self._ecrire(p, QRectF(0, y, large, texte + 2), self.text(), 14, "texte" if self.isEnabled() else "desactive")
             if aide:
-                p.setFont(theme.police(12.5))
-                p.setPen(theme.couleur("secondaire"))
-                p.drawText(QRectF(0, y + texte + 3, large, aide + 2), Qt.TextFlag.TextWordWrap, self.aide)
+                self._ecrire(p, QRectF(0, y + texte + 3, large, aide + 2), self.aide, 12.5, "secondaire")
         r = QRectF(self.width() - self.LARGEUR - 2, (self.height() - self.HAUTEUR) / 2, self.LARGEUR, self.HAUTEUR)
         if not self.isEnabled():
             p.setOpacity(0.5)
@@ -561,6 +581,8 @@ class Segments(QWidget):
         if pas is None:
             super().keyPressEvent(evenement)
             return
+        if langues.de_droite_a_gauche():
+            pas = -pas
         nouveau = max(0, min(len(self.boutons) - 1, self.index() + pas))
         self.boutons[nouveau].setFocus(Qt.FocusReason.TabFocusReason)
         self.boutons[nouveau].click()
@@ -658,7 +680,7 @@ class Flottant(QWidget):
         self.ancre = ancre
         r = place if place is not None else ancre.rect()
         self._ancre = QRect(ancre.mapTo(fenetre, r.topLeft()), r.size())
-        self._a_droite = a_droite
+        self._a_droite = a_droite != langues.de_droite_a_gauche()
         self.boite = QRect()
         self._fond = QPixmap()
         self._k = 1.0
@@ -860,6 +882,7 @@ class MenuFlou(Flottant):
         p = peintre(self)
         self._cadre(p)
         p.setClipRect(QRectF(self.boite).adjusted(0, 3, 0, -3))
+        miroir(p, self.boite)
         for i, e in enumerate(self.entrees):
             r = QRectF(self._place(i))
             if e.trait:
@@ -1137,6 +1160,7 @@ class Groupe(Carte):
 
     def _traits(self, p: QPainter) -> None:
         visibles = [w for w in elements(self.corps) if not w.isHidden()]
+        miroir(p, self.surface.rect())
         for w in visibles[1:]:
             p.fillRect(QRectF(16, w.y(), self.surface.width() - 16, 1), QColor(theme.couleurs["bord"]))
 
@@ -1211,6 +1235,7 @@ class _TeteRepli(QAbstractButton):
 
     def paintEvent(self, _):                            # noqa: N802
         p = peintre(self)
+        miroir(p, self.rect())
         if self.underMouse():
             rond(p, QRectF(self.rect()), 8, "remplissage")
         p.save()
@@ -1313,4 +1338,5 @@ class ChampRecherche(Surface):
         self.champ.setFocus()
 
     def dessiner(self, p: QPainter) -> None:
+        miroir(p, self.rect())
         dessiner_icone(p, "loupe", 15, 14.5, 19)

@@ -6,12 +6,15 @@ transparentes sont écrites #AARRGGBB (compris par QColor et par les feuilles de
 
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 from shiboken6 import isValid
 
-from .. import chemins
+from . import envers
+from .. import chemins, langues
 
 CLAIR = {
     "fond": "#f5f5f7", "cote": "#ececef", "carte": "#ffffff", "texte": "#1d1d1f", "secondaire": "#6a6a70",
@@ -58,25 +61,37 @@ def couleur(nom: str) -> QColor:
 # --- Police -------------------------------------------------------------------------------
 
 _POIDS, _OPTIQUE = QFont.Tag("wght"), QFont.Tag("opsz")
-_chargee = False
+_chargee = _pdf_chargee = False
 
 
 def charger_police() -> None:
     """Inter (licence SIL OFL, livrée avec l'appli). Sans elle, Qt prend Segoe UI."""
     global _chargee
     if not _chargee:
-        _chargee = QFontDatabase.addApplicationFont(str(chemins.ressource("ressources/police/inter-latin.ttf"))) >= 0
+        _chargee = all([QFontDatabase.addApplicationFont(str(chemins.ressource(f"ressources/police/{nom}.ttf"))) >= 0
+                        for nom in ("inter-latin", "inter-latin-ext")])
+
+
+def charger_police_pdf() -> None:
+    """Pour les PDF : la même, avec un fichier par graisse (voir outils/creer_polices_pdf.py)."""
+    global _pdf_chargee
+    charger_police()
+    if not _pdf_chargee:
+        _pdf_chargee = all([QFontDatabase.addApplicationFont(str(chemins.ressource(f"ressources/police/{nom}.ttf"))) >= 0
+                            for nom in ("inter-latin-600", "inter-latin-700", "inter-latin-ext-600", "inter-latin-ext-700")])
 
 
 def police(px: float = 14, poids: int = 400, serrage: float | None = None) -> QFont:
     """`px` : taille en pixels, comme dans le modèle ; elle suit l'agrandissement choisi dans Windows."""
-    fonte = QFont(["Inter", "Segoe UI"])
+    fonte = QFont(langues.polices())
     fonte.setPointSizeF(px * 0.75)
     fonte.setWeight(QFont.Weight(poids))
     if poids != 400:                     # à 400, la graisse reste modifiable par la feuille de style
         fonte.setVariableAxis(_POIDS, poids)
     fonte.setVariableAxis(_OPTIQUE, min(32.0, max(14.0, px)))
-    if serrage is None:
+    if langues.langue not in langues.SERREES:                       # l'arabe s'écrit attaché, le chinois en carrés
+        serrage = 0.0
+    elif serrage is None:
         serrage = -0.026 if px >= 28 else -0.019 if px >= 17 else -0.006
     fonte.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, serrage * px)
     fonte.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
@@ -209,6 +224,14 @@ QMenu::item:selected { background: %(accent)s; color: %(sur_accent)s; }
 """
 
 
+def _sens(style: str) -> str:
+    """De droite à gauche : bords, marges et textes changent de côté (Qt ne le fait pas pour la feuille de style)."""
+    if not langues.de_droite_a_gauche():
+        return style
+    style = style.replace("border-right:", "border-left:").replace("text-align: left", "text-align: right")
+    return re.sub(r"(padding|margin): ([^\s;]+) ([^\s;]+) ([^\s;]+) ([^\s;]+);", r"\1: \2 \5 \4 \3;", style)
+
+
 def _schema_windows(appli: QApplication) -> Qt.ColorScheme:
     """Thème choisi dans Windows (Paramètres > Personnalisation > Couleurs)."""
     appli.styleHints().unsetColorScheme()
@@ -251,6 +274,7 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
     premiere = appli.property("style_pose") is None            # la forme ne change jamais : seules les couleurs
     if premiere:
         appli.setProperty("style_pose", True)
+        envers.installer(appli)
         appli.setFont(police())
         appli.setStyle("Fusion")
     palette = QPalette()
@@ -266,7 +290,7 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
         palette.setColor(role, QColor(choisies[cle]))
     for role in (QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText, QPalette.ColorRole.WindowText):
         palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(choisies["desactive"]))
-    _feuille = _STYLE % choisies
+    _feuille = _sens(_STYLE) % choisies
     if porteur is not None:
         porteur.setStyleSheet("")                    # effacée d'abord : Qt remplace une feuille 5 fois plus lentement
     appli.setPalette(palette)

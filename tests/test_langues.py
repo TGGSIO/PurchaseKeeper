@@ -1,4 +1,4 @@
-"""Cinq langues : dictionnaires complets, montants, mots de la base, écrans traduits."""
+"""Vingt-cinq langues : dictionnaires complets, montants, mots de la base, écrans traduits."""
 
 import ast
 import os
@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 from inventaire import langues
-from inventaire.langues import de, en, es, it
+from inventaire.langues import en
 
 RACINE = Path(__file__).resolve().parent.parent
-TRADUITES = {"en": en, "es": es, "de": de, "it": it}
+TRADUITES = dict(zip([c for c in langues.LANGUES if c != "fr"], langues.modules()))
 
 
 @pytest.fixture
@@ -41,6 +41,9 @@ def test_dictionnaires_complets_et_sans_valeur_inventee(code):
     for nom in ("TEXTES", "DONNEES", "MOTS"):
         assert list(getattr(module, nom)) == list(getattr(en, nom)), nom
     assert [len(x) for x in (module.MOIS, module.MOIS_COURTS, module.JOURS)] == [12, 12, 7]
+    assert len(set(module.DONNEES.values())) == len(module.DONNEES)
+    for mot, formes in module.MOTS.items():
+        assert len(formes) in (1, len(module.MOTS["achat"])) and all(f.strip() for f in formes), mot
     for francais, traduit in module.TEXTES.items():
         assert traduit.strip(), francais
         assert set(re.findall(r"\{\d\}", traduit)) <= set(re.findall(r"\{\d\}", francais)), traduit
@@ -78,6 +81,66 @@ def test_montants_espagnol_allemand_italien(code, mille, moins):
             assert lire_saisie(euro(valeur)) == valeur and lire_saisie(decimal(valeur)) == valeur, valeur
         assert lire_saisie("1.234") == 1234 and lire_saisie("12.50") == 12.5 and lire_saisie("0.500") == 0.5
         assert lire_montant("1.234") == 1.234               # la lecture des factures ne change pas avec la langue
+    finally:
+        langues.choisir("fr")
+
+
+@pytest.mark.parametrize("code", langues.LANGUES)
+def test_montant_ecrit_puis_relu_dans_chaque_langue(code):
+    from inventaire.outils import decimal, euro, lire_saisie
+    langues.choisir(code)
+    try:
+        for valeur in (0.5, 12.0, 999.99, 1234.0, 1234.56, 1234567.89, -45.9):
+            assert lire_saisie(euro(valeur)) == valeur and lire_saisie(decimal(valeur)) == valeur, euro(valeur)
+    finally:
+        langues.choisir("fr")
+
+
+@pytest.mark.parametrize("code, attendu", [("ru", [0, 1, 1, 2, 2, 0, 1]), ("uk", [0, 1, 1, 2, 2, 0, 1]),
+                                           ("pl", [0, 1, 1, 2, 2, 2, 1]), ("ar", [0, 1, 2, 2, 3, 3, 3]),
+                                           ("ja", [0, 1, 1, 1, 1, 1, 1])])
+def test_formes_des_mots(code, attendu):
+    langues.choisir(code)
+    try:
+        assert [langues.forme(n) for n in (1, 2, 4, 5, 11, 21, 22)] == attendu
+        for n in (0, 1, 2, 5, 11, 100, 103):
+            for mot in en.MOTS:
+                dit = langues.compter(n, mot)
+                assert "{" not in dit and (str(n) in dit or code == "ar" and n in (1, 2))
+    finally:
+        langues.choisir("fr")
+
+
+def test_aucune_langue_ne_prend_la_place_d_une_fonction():
+    """« langues/tr.py » (turc) remplaçait la fonction tr() dès que toutes les langues étaient lues."""
+    langues.modules()
+    assert langues.tr("Achats") == "Achats"
+    fonctions = {n for n in vars(langues) if callable(getattr(langues, n))}
+    assert not fonctions & {p.stem for p in (RACINE / "inventaire" / "langues").glob("*.py")}
+
+
+@pytest.mark.parametrize("code", ["ar", "fa", "ur"])
+def test_feuille_de_style_retournee(code):
+    """Une règle abîmée en changeant de côté, et Qt refuse toute la feuille : l'appli perd son style."""
+    from inventaire.ui import theme
+    normale = theme._sens(theme._STYLE)
+    langues.choisir(code)
+    try:
+        retournee = theme._sens(theme._STYLE)
+    finally:
+        langues.choisir("fr")
+    assert "padding: 0 8px 0 24px;" in retournee and "text-align: left" not in retournee
+    assert re.findall(r"[{};]|[a-z-]+: ", retournee.replace("border-left", "border-right")) == \
+        re.findall(r"[{};]|[a-z-]+: ", normale)
+
+
+def test_noms_et_numeros_dans_une_phrase_arabe():
+    langues.choisir("ar")
+    try:
+        assert langues.se_lit_a_l_envers("الضمان") and langues.se_lit_a_l_envers("Amazon, الضمان")
+        assert not langues.se_lit_a_l_envers("Sony WH-1000XM5") and not langues.se_lit_a_l_envers("2026-1234")
+        assert "\u20662026-1234\u2069" in langues.tr("Facture {0}", "2026-1234")
+        assert langues.compter(1, "facture") == "فاتورة واحدة" and langues.compter(5, "facture").startswith("5")
     finally:
         langues.choisir("fr")
 
@@ -146,7 +209,8 @@ def test_langue_de_windows_connue_ou_anglais(monkeypatch, comme_windows):
             return self.numero
     noyau = Noyau()
     monkeypatch.setattr(langues.ctypes, "windll", type("W", (), {"kernel32": noyau})(), raising=False)
-    for numero, code in ((0x040C, "fr"), (0x0C0A, "es"), (0x0407, "de"), (0x0810, "it"), (0x0409, "en"), (0x0416, "en")):
+    for numero, code in ((0x040C, "fr"), (0x0C0A, "es"), (0x0407, "de"), (0x0810, "it"), (0x0409, "en"), (0x0416, "pt"),
+                         (0x0419, "ru"), (0x0804, "zh"), (0x0404, "zh"), (0x3801, "ar"), (0x0464, "tl"), (0x041D, "en")):
         noyau.numero = numero
         assert langues.langue_de_windows() == code
 
@@ -175,7 +239,9 @@ from inventaire.ui.fenetre import Fenetre
 from inventaire.ui.ia import ServiceIA
 from inventaire.ui.traitement import TraitementFactures
 mouvement.force = False
-appli = QApplication([]); theme.appliquer(appli, "clair")
+appli = QApplication([])
+from inventaire.ui import envers
+envers.installer(appli); theme.appliquer(appli, "clair")
 db = Base(chemins.chemin_base()); demo.remplir(db)
 ctx = Contexte(db); ctx.ia = ServiceIA(ctx); ctx.traitement = TraitementFactures(ctx)
 f = Fenetre(ctx)
@@ -187,8 +253,16 @@ if code == "en":
     for mot in ("Home", "Purchases", "Invoices", "Warranties", "Spending", "Settings", "Data folder"):
         assert mot in textes, mot
 for mot in ("Accueil", "Achats", "Factures", "Garanties", "Dépenses", "Réglages", "Annuler", "Enregistrer"):
-    assert langues.tr(mot) != mot and mot not in textes, mot
+    if (code, mot) != ("nl", "Garanties"):                      # même mot en néerlandais
+        assert langues.tr(mot) != mot and mot not in textes, mot
 assert f.b_langue.text() == code.upper()
+
+if langues.de_droite_a_gauche():
+    from inventaire.ui.composants import ChampDate
+    liste = f.pages["achats"].tableau
+    f.aller("achats"); f.show(); appli.processEvents(); liste.selectRow(1)          # la liste se remplit en s'affichant
+    assert liste.currentRow() == 1 and liste.ident()
+    assert ChampDate("2026-12-28").edition.text() == "28/12/2026" and ChampDate("2026-12-28").valeur() == "2026-12-28"
 
 # Enregistrer une fiche en anglais ne traduit rien dans la base.
 avant = [dict(a) for a in db.tous("SELECT * FROM achats ORDER BY id")]
@@ -229,7 +303,7 @@ def test_ecrans_et_base_traduits(tmp_path, code):
     assert "REUSSI" in r.stdout, r.stdout[-1500:] + r.stderr[-3000:]
 
 
-@pytest.mark.parametrize("code", ["de", "es", "it"])
+@pytest.mark.parametrize("code", TRADUITES)
 def test_choix_de_fichier_ouvert_dans_toutes_les_langues(tmp_path, monkeypatch, code):
     """Le dossier Documents porte un nom traduit à l'écran, mais pas sur le disque."""
     from PySide6.QtWidgets import QApplication

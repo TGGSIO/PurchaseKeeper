@@ -15,11 +15,12 @@ from PySide6.QtWidgets import (QAbstractItemView, QCalendarWidget, QCheckBox, QC
 
 from ..outils import date_fr, decimal, en_date, euro, lire_saisie
 from . import mouvement, theme
+from .envers import miroir
 from .controles import (Bouton, BoutonIcone, Bulle, Carte, Defilement, Entree, Fond, Groupe, Interrupteur, MenuFlou,
                         anneau, dessiner_icone, ecrire, image_icone, peintre, rond, au_clavier)      # noqa: F401
 from .hote import Panneau, hote
 from .hote import message as afficher_message
-from ..langues import region, tr
+from ..langues import de_droite_a_gauche, region, tr
 
 
 # --- Textes et boutons --------------------------------------------------------------------
@@ -270,6 +271,12 @@ class Tableau(QTableWidget):
         if garde is not None:
             self.selectionner(garde)
 
+    def selectRow(self, ligne: int) -> None:            # noqa: N802
+        if de_droite_a_gauche():                        # celui de Qt n'y trouve pas la première colonne
+            self.setCurrentCell(ligne, next(c for c in range(self.columnCount()) if not self.isColumnHidden(c)))
+        else:
+            super().selectRow(ligne)
+
     def ident(self) -> int | None:
         """Identifiant de la ligne sélectionnée."""
         ligne = self.currentRow()
@@ -381,7 +388,7 @@ class Liste(Tableau):
 
     def _zone_menu(self, ligne: int) -> QRect:
         y = self.rowViewportPosition(ligne)
-        return QRect(self.viewport().width() - 42, y + 14, 30, 30)
+        return QRect(12 if de_droite_a_gauche() else self.viewport().width() - 42, y + 14, 30, 30)
 
     def mouseMoveEvent(self, evenement):                # noqa: N802
         ligne = self.rowAt(evenement.position().toPoint().y())
@@ -423,7 +430,7 @@ class Liste(Tableau):
         ligne, self._appui = self._appui, -1
         if evenement.button() != Qt.MouseButton.LeftButton or ligne < 0 or self.rowAt(point.y()) != ligne:
             return
-        if self.actions and self._zone_menu(ligne).adjusted(-6, -10, 12, 10).contains(point):
+        if self.actions and self._zone_menu(ligne).adjusted(-12, -10, 12, 10).contains(point):
             self.menu(ligne)
         else:
             ident = self._ident_ligne(ligne)
@@ -482,6 +489,7 @@ class Liste(Tableau):
         r, x0 = QRectF(place), self.TEXTE
         p.save()
         p.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        miroir(p, r)
         if ligne:
             p.fillRect(QRectF(x0, r.y(), r.width() - x0, 1), QColor(theme.couleurs["bord"]))
         if ligne in (self._survol, self._appui) or self.selectionModel().isRowSelected(ligne):
@@ -492,9 +500,9 @@ class Liste(Tableau):
         dessiner_icone(p, d.icone, 21, r.y() + 19, 20)
         droite = r.right() - 16
         if self.actions:
-            zone = QRectF(self._zone_menu(ligne))
+            zone = QRectF(r.right() - 42, r.y() + 14, 30, 30)
             souris = self.viewport().mapFromGlobal(QCursor.pos())
-            if ligne == self._survol and zone.contains(QPointF(souris)):
+            if ligne == self._survol and self._zone_menu(ligne).contains(souris):
                 rond(p, zone, 8, "remplissage")
             dessiner_icone(p, "points", zone.x() + 6, zone.y() + 6, 18)
             droite = zone.x() - 8
@@ -600,11 +608,15 @@ class ChampDate(QWidget):
         super().__init__()
         self.edition = QDateEdit()
         self.edition.setButtonSymbols(QDateEdit.ButtonSymbols.NoButtons)
+        if de_droite_a_gauche():                               # sinon Qt écrit l'année en premier
+            self.edition.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+            self.edition.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.edition.setLocale(QLocale.c())                    # des chiffres, dans toutes les langues
         self.edition.setDisplayFormat("dd/MM/yyyy")
         self.edition.setMinimumDate(self._VIDE)
         self.edition.setSpecialValueText("—")
         self.edition.setFixedWidth(112)
-        self.edition.lineEdit().setTextMargins(10, 0, 0, 0)
+        self.edition.lineEdit().setTextMargins(*((0, 0, 10, 0) if de_droite_a_gauche() else (10, 0, 0, 0)))
         self.edition.dateChanged.connect(lambda _: self.changee.emit())
         self.b_calendrier = BoutonIcone("calendrier", tr("Choisir dans le calendrier"), self.ouvrir_calendrier, 32, 17)
         disposition = rangee(self.edition, self.b_calendrier, espace=4)
@@ -686,6 +698,7 @@ class ChampChoix(QComboBox):
         q.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, option)
         q.end()
         p = peintre(self)
+        miroir(p, self.rect())
         if not self.isEditable():                       # un texte trop long finit par « … » au lieu d'être coupé net
             ecrire(p, QRectF(11, 0, self.width() - 37, self.height()), self.currentText(), self.font(),
                    "texte" if self.isEnabled() else "desactive")
@@ -953,6 +966,7 @@ class GraphiqueBarres(QWidget):
 
     def paintEvent(self, _):
         p = peintre(self)
+        miroir(p, self.rect())
         largeur, hauteur = self.width(), self.height()
         gauche, droite, haut, bas = 58, 4, 32 if any(self.legende) else 10, 28
         zone_l, zone_h = largeur - gauche - droite, hauteur - haut - bas
@@ -989,7 +1003,7 @@ class GraphiqueBarres(QWidget):
                     h = max(h, 2.5)
                     _barre(p, QRectF(gauche_barre, base - h, barre, h))
             courant = i == self.surligne
-            ecrire(p, QRectF(centre - pas / 2, base + 8, pas, 18), self.etiquettes[i],
+            ecrire(p, QRectF(centre - pas / 2 - 4, base + 8, pas + 8, 18), self.etiquettes[i],
                    theme.police(12.5, 500) if courant else petit, "texte" if courant else "secondaire",
                    Qt.AlignmentFlag.AlignHCenter)
             aide = f"{self.etiquettes[i]} : {euro(valeur)}"
@@ -999,8 +1013,9 @@ class GraphiqueBarres(QWidget):
         p.end()
 
     def mouseMoveEvent(self, evenement):
+        x, y = evenement.position().x(), evenement.position().y()
         for zone, aide in self._zones:
-            if zone.contains(evenement.position()):
+            if zone.contains(self.width() - x if de_droite_a_gauche() else x, y):
                 self.setToolTip(aide)
                 return
         self.setToolTip("")
@@ -1048,6 +1063,7 @@ class Repartition(QWidget):
 
     def paintEvent(self, _):
         p = peintre(self)
+        miroir(p, self.rect())
         if not self.donnees:
             ecrire(p, QRectF(self.rect()), tr("Aucune dépense."), theme.police(14), "secondaire")
             p.end()

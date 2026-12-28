@@ -245,6 +245,14 @@ def _image(donnees: bytes, largeur: int) -> QImage:
     return image
 
 
+ENVERS = langues.de_droite_a_gauche()
+
+
+def _sens(texte: str) -> Qt.LayoutDirection:
+    """Un nom latin reste de gauche à droite, même dans un dossier en arabe."""
+    return Qt.LayoutDirection.RightToLeft if langues.se_lit_a_l_envers(texte) else Qt.LayoutDirection.LeftToRight
+
+
 _COUPER = QTextOption()                               # un mot plus long que la ligne est coupé
 _COUPER.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
 
@@ -277,9 +285,11 @@ class _Feuille:
 
     @staticmethod
     def fonte(taille: float, poids: int = 400) -> QFont:
-        f = QFont(["Inter", "Segoe UI"])
+        familles = langues.polices()               # l'outil PDF confond les graisses d'une même police : une par graisse
+        f = QFont([f"{nom} {poids}" for nom in familles if poids > 400 and nom.startswith("Inter")] + familles)
         f.setPointSizeF(taille)
-        f.setWeight(QFont.Weight(poids))
+        if langues.langue not in ("hi", "bn", "ta"):    # la police indienne de Windows a ce défaut : jamais de gras
+            f.setWeight(QFont.Weight(poids))
         f.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         f.setFeature(QFont.Tag("calt"), 0)         # sinon les tirets des numéros de série se copient mal depuis le PDF
         return f
@@ -295,10 +305,14 @@ class _Feuille:
         if une_ligne:
             texte = mesure.elidedText(texte, Qt.TextElideMode.ElideRight, l * self.e)
         trop_long = not une_ligne and any(mesure.horizontalAdvance(mot) > l * self.e for mot in texte.split())
+        if ENVERS:                                 # arabe, persan, ourdou : la page est retournée, pas les textes
+            x, droite = LARGEUR - x - l, not droite
         options = (Qt.TextFlag.TextWrapAnywhere if trop_long else Qt.TextFlag.TextWordWrap).value | (
-            Qt.AlignmentFlag.AlignRight if droite else Qt.AlignmentFlag.AlignLeft).value
+            Qt.AlignmentFlag.AlignRight if droite else Qt.AlignmentFlag.AlignLeft).value | (
+            Qt.AlignmentFlag.AlignAbsolute.value)
         cadre = self.rect(x, y, l, 5000)
         if self.p is not None:
+            self.p.setLayoutDirection(_sens(texte))
             self.p.setFont(fonte)
             self.p.setPen(QColor(couleur))
             self.p.drawText(cadre, options, texte)
@@ -313,7 +327,11 @@ class _Feuille:
                 self.y += vide
                 continue
             mise = QTextLayout(bout, fonte, self.pdf)
-            mise.setTextOption(_COUPER)
+            option = QTextOption(_COUPER)
+            option.setTextDirection(_sens(bout))
+            option.setAlignment((Qt.AlignmentFlag.AlignRight if ENVERS else Qt.AlignmentFlag.AlignLeft)
+                                | Qt.AlignmentFlag.AlignAbsolute)
+            mise.setTextOption(option)
             mise.beginLayout()
             lignes = []
             while (ligne := mise.createLine()).isValid():
@@ -337,6 +355,8 @@ class _Feuille:
         """La photo remplit le cadre, sans être déformée."""
         if self.p is None:
             return
+        if ENVERS:
+            x = LARGEUR - x - l
         image = self.images[chemin]
         k = max(l / image.width(), h / image.height())
         source = QRectF((image.width() - l / k) / 2, (image.height() - h / k) / 2, l / k, h / k)
@@ -431,7 +451,8 @@ def mot_de_passe_du_pdf(texte: str) -> str:
 
 def aujourd_hui_en_lettres() -> str:
     jour = date.today()
-    return QLocale(langues.region()).toString(QDate(jour.year, jour.month, jour.day), QLocale.FormatType.LongFormat)
+    texte = QLocale(langues.region()).toString(QDate(jour.year, jour.month, jour.day), QLocale.FormatType.LongFormat)
+    return "".join(str(int(c)) if c.isdigit() else c for c in texte)          # mêmes chiffres que le reste du dossier
 
 
 # --- Dossier pour l'assurance ----------------------------------------------------------------------

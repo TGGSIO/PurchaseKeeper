@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QSizePolicy, QStacke
 from . import mouvement, theme
 from .controles import (Bouton, BoutonIcone, Flottant, Fond, Icone, dessiner_ombre, ecrire, elements, flouter, peintre,
                         rond)
-from ..langues import defaire, revenir, tr
+from ..langues import de_droite_a_gauche, defaire, revenir, tr
 
 _hote: "Hote | None" = None
 HISTORIQUE_MAX = 300
@@ -629,7 +629,7 @@ class Hote:
         elif all(m.court for m in messages):
             x = (zone.width() - large) // 2
         else:
-            x = zone.width() - large - 20
+            x = 20 if de_droite_a_gauche() else zone.width() - large - 20
         place = QRect(x, zone.height() - haut - 20, large, haut)
         if feuille is not None and place.intersects(feuille.geometry()):
             place.moveBottom(max(haut + 10, feuille.geometry().bottom() - 72))

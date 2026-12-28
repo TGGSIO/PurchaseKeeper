@@ -26,6 +26,7 @@ from .composants import bouton, colonne, definir_niveau, etiquette, rangee
 from .controles import (BoutonCode, BoutonIcone, ChampRecherche, Entree, Geste, MenuFlou, anneau, au_clavier,
                         dessiner_icone, ecrire, flouter, peintre, rond)
 from .contexte import Contexte
+from .envers import miroir
 from .hote import Hote, ZoneContenu
 from .pages.accueil import PageAccueil
 from .pages.achats import PageAchats
@@ -95,6 +96,7 @@ class BoutonLateral(QAbstractButton):
 
     def paintEvent(self, _):                            # noqa: N802
         p, r = peintre(self), QRectF(self.rect())
+        miroir(p, r)
         if self.isChecked() or self.underMouse():
             rond(p, r, 8, "remplissage_fort" if self.isChecked() else "remplissage")
         if self.hasFocus() and self._clavier:
@@ -549,7 +551,7 @@ class Fenetre(FenetreSansBarre):
 
     def _menu_langue(self) -> None:
         MenuFlou.montrer(self.b_langue, [Entree(nom, lambda c=code: self.choisir_langue(c), code == langues.langue)
-                                         for code, nom in langues.LANGUES.items()], largeur=150)
+                                         for code, nom in langues.LANGUES.items()], largeur=170)
 
     def choisir_langue(self, code: str) -> None:
         if code != langues.langue:

@@ -37,7 +37,7 @@ def _reste(jours: int) -> str:
     mois = round(jours / 30.44)
     if mois < 24:
         return tr("encore {0} mois", mois)
-    return tr("encore {0} ans", mois // 12) + (tr(" et {0} mois", mois % 12) if mois % 12 else "")
+    return tr("encore {0}", pluriel(mois // 12, "an")) + (tr(" et {0} mois", mois % 12) if mois % 12 else "")
 
 
 class PageGaranties(Page):

@@ -80,12 +80,24 @@ def test_page_en_place_des_la_premiere_image(appli, ctx):
 def test_menus_courts_sans_vide(appli, ctx):
     """Un menu a la hauteur de ses lignes : ni vide en bas, ni ligne coupée."""
     fenetre = ouvrir(appli, ctx, 1000, 680)
-    for bouton in (fenetre.b_theme, fenetre.b_langue):
-        bouton.click()
-        menu = Flottant.en_cours
-        assert menu.boite.height() == menu._total == menu.LIGNE * len(menu.entrees) + 2 * menu.MARGE
-        assert menu.rect().contains(menu.boite) and menu.boite.bottom() < bouton.mapTo(fenetre, QPoint(0, 0)).y()
-        menu.fermer()
+    fenetre.b_theme.click()
+    menu = Flottant.en_cours
+    assert menu.boite.height() == menu._total == menu.LIGNE * len(menu.entrees) + 2 * menu.MARGE
+    assert menu.rect().contains(menu.boite) and menu.boite.bottom() < fenetre.b_theme.mapTo(fenetre, QPoint(0, 0)).y()
+    menu.fermer()
+
+
+def test_menu_des_25_langues_defile(appli, ctx):
+    fenetre = ouvrir(appli, ctx, 1000, 680)
+    fenetre.b_langue.click()
+    menu = Flottant.en_cours
+    assert len(menu.entrees) == 25 and menu.boite.height() < menu._total
+    assert menu.rect().contains(menu.boite) and menu.boite.bottom() < fenetre.b_langue.mapTo(fenetre, QPoint(0, 0)).y()
+    QTest.keyClick(menu, Qt.Key.Key_End)                       # la dernière langue est atteinte, entière
+    assert menu.courant == 24 and menu.boite.contains(menu._place(24))
+    QTest.keyClick(menu, Qt.Key.Key_Home)
+    assert menu.courant == 0 and menu.boite.contains(menu._place(0))
+    menu.fermer()
 
 
 def test_ligne_grisee_suit_le_defilement(appli, ctx):

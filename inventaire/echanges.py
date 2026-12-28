@@ -11,6 +11,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass, field
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from . import achats, chemins, langues, securite, stats
@@ -71,11 +72,21 @@ for _champ, _entetes in {
 }.items():
     _COLONNES[_champ] += tuple(e for e in _entetes if e not in _COLONNES[_champ])
 _PAR_ENTETE = {entete: champ for champ, entetes in _COLONNES.items() for entete in entetes}
+_EXPORT = {"date_achat": "Date d'achat", "nom": "Nom", "categorie": "Catégorie", "marque": "Marque", "modele": "Modèle",
+           "magasin": "Magasin", "prix_ttc": "Prix TTC", "tva": "TVA", "moyen_paiement": "Moyen de paiement",
+           "numero_commande": "N° de commande", "en_ligne": "En ligne", "etat": "État"}
 _OUI = ("oui", "o", "yes", "y", "si", "s", "ja", "j", "1", "true", "vrai", "x")
 
 
 def _cle(entete: str) -> str:
     return "".join(c for c in sans_accents(entete) if c.isalnum())
+
+
+@lru_cache(maxsize=1)
+def _entetes() -> dict[str, str]:
+    """Les en-têtes reconnus, avec ceux de nos propres exports dans chacune des langues de l'appli."""
+    exportes = {_cle(m.TEXTES[texte]): champ for m in langues.modules() for champ, texte in _EXPORT.items()}
+    return exportes | _PAR_ENTETE
 
 
 @dataclass
@@ -107,6 +118,10 @@ def lire_csv(chemin: Path | str) -> tuple[list[str], list[list[str]]]:
     return [e.strip() for e in lignes[0]], lignes[1:]
 
 
+def _dit_oui(texte: str) -> bool:
+    return sans_accents(texte) in _OUI or origine_partout(texte) == "oui"
+
+
 @tout_ou_rien
 def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
     """Importe des achats depuis un CSV. Les catégories et magasins manquants sont créés."""
@@ -117,7 +132,7 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
         return rapport
     champs: list[str | None] = []
     for entete in entetes:
-        champ = _PAR_ENTETE.get(_cle(entete))
+        champ = _entetes().get(_cle(entete))
         if champ in champs:
             champ = None  # deux colonnes pour le même champ : on garde la première
         champs.append(champ)
@@ -161,10 +176,10 @@ def importer_achats(db: Base, chemin: Path | str) -> RapportImport:
                 rapport.erreurs.append(tr("Ligne {0} : montant illisible « {1} ».", numero,
                                           brut["garantie_commerciale_mois"]))
         if brut.get("en_ligne"):
-            achat["en_ligne"] = sans_accents(brut["en_ligne"]) in _OUI
+            achat["en_ligne"] = _dit_oui(brut["en_ligne"])
         if brut.get("occasion"):
             valeur = sans_accents(brut["occasion"])
-            achat["occasion"] = valeur in _OUI or valeur.startswith(("occas", "used", "recond", "second", "usad", "usat", "gebrauch"))
+            achat["occasion"] = _dit_oui(brut["occasion"]) or valeur.startswith(("occas", "used", "recond", "second", "usad", "usat", "gebrauch"))
         if brut.get("etat"):
             achat["etat"] = etats.get(sans_accents(origine_partout(brut["etat"])), "en service")
         if brut.get("categorie"):
@@ -215,7 +230,7 @@ def exporter_csv(db: Base, annee: int, chemin: Path | str, mot_de_passe: str | N
         return str(valeur)
 
     tampon = io.StringIO(newline="")
-    sortie = csv.writer(tampon, delimiter="," if langues.anglais() else ";")
+    sortie = csv.writer(tampon, delimiter=";" if langues.formats()[1] == "," else ",")
     sortie.writerow(ENTETES_EXPORT)
     for ligne in lignes:
         sortie.writerow([texte(v) for v in ligne])

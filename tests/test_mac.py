@@ -30,10 +30,10 @@ def faux_mac(monkeypatch):
 @pytest.mark.parametrize("code", list(langues.LANGUES))
 def test_textes_pour_mac(faux_mac, code):
     langues.choisir(code)
-    restes = [t for t in (langues.tr(cle) for cle in en.TEXTES)
-              if re.search(r"Ctrl ?\+|Strg|\bPC\b|WinRAR|\.exe", t) or ("Windows" in t and "vault" not in t)]
     # le coffre de mots de passe ne servait qu'à des fonctions retirées
-    assert not [t for t in restes if not re.search("coffre|almacén|Passwortspeicher|archivio", t)]
+    restes = [t for t in (langues.tr(cle) for cle in en.TEXTES if "coffre" not in cle)
+              if re.search(r"Ctrl ?\+|Strg|\bPC\b|WinRAR|\.exe|Windows", t)]
+    assert not restes
     assert "Cmd" in langues.tr(" (Ctrl + clic pour en choisir plusieurs)")
     assert set(mac._PRECIS) <= set(en.TEXTES)
 
@@ -129,13 +129,19 @@ def test_dossier_des_donnees(monkeypatch, tmp_path):
 def test_disque_branche_reconnu(dossier, tmp_path):
     """Une petite image disque fait office de clé USB : reconnue, retrouvée sous un autre nom, jamais confondue."""
     import subprocess
+    import time
     from inventaire import copie_disque as copie
 
     def monter(image: Path) -> None:
         subprocess.run(["hdiutil", "attach", "-nobrowse", str(image)], check=True, capture_output=True)
 
     def ejecter(point: Path) -> None:
-        subprocess.run(["hdiutil", "detach", "-force", str(point)], check=True, capture_output=True)
+        for _ in range(10):                            # macOS lit parfois encore le disque : « occupé » (16)
+            fait = subprocess.run(["hdiutil", "detach", "-force", str(point)], capture_output=True)
+            if fait.returncode != 16:
+                break
+            time.sleep(1)
+        fait.check_returncode()
 
     def creer(nom: str) -> tuple[Path, Path]:
         image = tmp_path / f"{nom}.dmg"

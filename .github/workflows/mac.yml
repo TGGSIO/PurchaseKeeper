@@ -28,9 +28,13 @@ jobs:
       - name: L'appli fabriquée marche
         timeout-minutes: 8
         run: bash outils/essai_mac.sh captures
+      - name: Les écrans dans les 25 langues
+        if: always()
+        timeout-minutes: 10
+        run: python3 outils/captures_langues.py captures/langues toutes
       - name: Tests
         if: always()
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: bash outils/tests_mac.sh captures
       - uses: actions/upload-artifact@v5
         if: always()

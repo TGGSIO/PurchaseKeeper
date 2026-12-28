@@ -39,6 +39,12 @@ for i in $(seq 20); do kill -0 $P 2>/dev/null || break; sleep .5; done
 ! kill -0 $P 2>/dev/null; ok $? "quitter (Cmd+Q) ferme l'appli"
 kill $P 2>/dev/null
 
+# L'appli fabriquée contient bien les autres langues
+for c in tr ar ja; do
+  INVENTAIRE_DOSSIER="$BOITE/l_$c" INVENTAIRE_LANGUE=$c "$PROG" --demo & P=$!
+  sleep 9; kill -0 $P; ok $? "appli ouverte ($c)"; screencapture -x "$SORTIE/fenetre_$c.png"; kill $P 2>/dev/null; wait $P 2>/dev/null
+done
+
 # Alerte de garantie : une notification, puis le programme s'arrête
 export INVENTAIRE_DOSSIER="$BOITE/alerte"; mkdir -p "$INVENTAIRE_DOSSIER"
 python3 - "$INVENTAIRE_DOSSIER/config.json" <<'P'

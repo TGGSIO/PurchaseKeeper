@@ -16,6 +16,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 from inventaire import VERSION  # noqa: E402
+from inventaire.langues import LANGUES  # noqa: E402
 
 LARGEUR, HAUTEUR = 600, 380
 
@@ -29,7 +30,7 @@ def images(dossier: Path) -> None:
     appli = QApplication.instance() or QApplication([])
     logo.ecrire_icns(dossier / "icone.icns")
     familles = []
-    for police in sorted((RACINE / "ressources" / "police").rglob("*.ttf")):
+    for police in (RACINE / "ressources" / "police").rglob("inter-latin.ttf"):
         familles += QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(police)))
     image = QImage(LARGEUR * 2, HAUTEUR * 2, QImage.Format.Format_RGB32)       # deux fois plus fin : écran Retina
     image.fill(QColor("#f5f5f7"))
@@ -63,7 +64,7 @@ def fiche(appli: Path) -> None:
         "CFBundleShortVersionString": VERSION, "CFBundleVersion": VERSION, "CFBundleDisplayName": "PurchaseKeeper",
         "LSMinimumSystemVersion": "15.0", "NSHighResolutionCapable": True,
         "LSApplicationCategoryType": "public.app-category.productivity", "CFBundleDevelopmentRegion": "en",
-        "CFBundleLocalizations": ["en", "fr", "es", "de", "it"],
+        "CFBundleLocalizations": [{"zh": "zh-Hans", "tl": "fil"}.get(c, c) for c in LANGUES],
         "NSHumanReadableCopyright": "© 2026 Thomas Joao, MIT License",
         **{f"NS{nom}UsageDescription": acces for nom in ("DesktopFolder", "DocumentsFolder", "DownloadsFolder",
                                                          "RemovableVolumes", "NetworkVolumes")}}

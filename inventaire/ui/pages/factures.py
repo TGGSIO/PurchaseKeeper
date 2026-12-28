@@ -23,6 +23,7 @@ from ..composants import (Cel, ChampChoix, ChampDate, ChampMontant, Liste, Page,
                           zone_defilante)
 from ..controles import Entree, Groupe, Icone, Interrupteur, Onglets, Repli, Surface
 from ..dialogues import FILTRE_FACTURES, choix_categories, choix_magasins, ouvrir_fichier       # noqa: F401
+from ..envers import numero
 from ..fichiers import Visionneuse, ZoneFichiers, voir_fichier
 from ..hote import PanneauPage, message, supprimer_avec_annulation
 from ..illustrations import EcranVide
@@ -210,7 +211,7 @@ class DialogueVerification(PanneauPage):
         self.magasin = ChampChoix([(m[1], m[1]) for m in choix_magasins(self.db)], e.magasin, modifiable=True)
         self.magasin.setEditText(e.magasin)
         self.adresse = QLineEdit(e.adresse)
-        self.telephone = QLineEdit(e.telephone)
+        self.telephone = numero(QLineEdit(e.telephone))
         self.email = QLineEdit(e.email)
         self.site = QLineEdit(e.site)
         groupe = Groupe()
@@ -223,13 +224,13 @@ class DialogueVerification(PanneauPage):
     def _groupe_facture(self) -> Groupe:
         e = self.extraction
         self.date = ChampDate(e.date)
-        self.numero_facture = QLineEdit(e.numero_facture)
-        self.numero_commande = QLineEdit(e.numero_commande)
+        self.numero_facture = numero(QLineEdit(e.numero_facture))
+        self.numero_commande = numero(QLineEdit(e.numero_commande))
         self.total = ChampMontant(e.total)
         self.tva = ChampMontant(e.tva, indication=tr("facultatif"))
         self.paiement = ChampChoix([("", "")] + [(m, donnee(m)) for m in achats.MOYENS_PAIEMENT], e.moyen_paiement,
                                    modifiable=True)
-        self.suivi = QLineEdit(e.numero_suivi)
+        self.suivi = numero(QLineEdit(e.numero_suivi))
         self.suivi.setPlaceholderText(tr("aucun numéro de suivi trouvé"))
         self.suivre = Interrupteur(tr("Suivre ce colis"))
         self.suivre.setChecked(bool(e.numero_suivi))
