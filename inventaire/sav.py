@@ -92,6 +92,21 @@ def pieces(db: Base, dossier_id: int) -> list:
     return db.tous("SELECT * FROM sav_pieces WHERE dossier_id = ? ORDER BY id", (dossier_id,))
 
 
+def phrase_facture(jointe: bool = False) -> str:
+    """Dans le message au magasin : la facture est disponible, ou jointe quand il part avec le dossier PDF."""
+    return tr("La facture est jointe. Merci de m'indiquer la marche à suivre.") if jointe else \
+        tr("Je tiens la facture à votre disposition. Merci de m'indiquer la marche à suivre.")
+
+
+def avant_la_panne() -> str:
+    return tr("Il présente le défaut suivant :")
+
+
+def panne_a_decrire() -> str:
+    """Dans le message au magasin : la ligne à remplacer par la panne."""
+    return tr("[décrivez ici la panne et depuis quand elle est apparue]")
+
+
 def fiche_panne(db: Base, achat_id: int, aujourd_hui: date | None = None) -> dict:
     """Tout ce qu'il faut sous la main quand un objet tombe en panne, avec un message SAV prêt à copier."""
     achat = achats.lire(db, achat_id)
@@ -130,9 +145,9 @@ def fiche_panne(db: Base, achat_id: int, aujourd_hui: date | None = None) -> dic
     message = "\n".join([
         tr("Objet : {0}", objet), "", tr("Bonjour,"), "",
         tr("J'ai acheté chez vous l'article suivant :"), *details, "",
-        tr("Il présente le défaut suivant :"), tr("[décrivez ici la panne et depuis quand elle est apparue]"), "",
+        avant_la_panne(), panne_a_decrire(), "",
         demande, "",
-        tr("Je tiens la facture à votre disposition. Merci de m'indiquer la marche à suivre."), "",
+        phrase_facture(), "",
         tr("Cordialement,"),
     ])
     return {"achat": achat, "garantie": garantie, "magasin": magasin, "factures": factures, "message": message}

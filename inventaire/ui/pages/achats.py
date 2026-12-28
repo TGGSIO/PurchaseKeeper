@@ -39,6 +39,10 @@ class PageAchats(Page):
         self.b_chercher.hide()                 # la recherche est déjà en grand sur cette page
         self.disposition.addWidget(self.zone_recherche)
 
+        self.b_assurance = bouton(tr("Dossier d'assurance"), self.dossier_assurance,
+                                  aide=tr("Un PDF de vos objets, avec photos et factures"))
+        self.action_entete(self.b_assurance)
+
         # Étiquettes ou liste : le choix est mémorisé, et écrit seulement quand on clique.
         self.bascule = Segments(tr("Liste"), tr("Étiquettes"))
         self.b_liste, self.b_etiquettes = self.bascule.boutons
@@ -84,6 +88,10 @@ class PageAchats(Page):
                 Entree(tr("Dupliquer"), lambda: self.dupliquer(achat_id)), Entree(trait=True),
                 Entree(tr("Supprimer"), lambda: self.supprimer(achat_id), danger=True)]
 
+    def dossier_assurance(self) -> None:
+        from ..dossiers import PanneauAssurance
+        PanneauAssurance(self.window(), self.ctx).ouvrir()
+
     def _menu_etiquette(self, achat_id: int, point) -> None:
         self.tableau.selectionner(achat_id)
         MenuFlou.montrer(self.sender() or self.grille, self.actions(achat_id), place=QRect(point, point))
@@ -106,7 +114,7 @@ class PageAchats(Page):
         for w in (self.l_tri, self.tri, self.bascule, self.resume):
             w.setVisible(rempli)
         seul = not rempli and not self._filtre_actif()          # aucun achat du tout : ni filtre ni recherche
-        for w in (self.categorie, self.magasin, self.annee, self.zone_recherche):
+        for w in (self.categorie, self.magasin, self.annee, self.zone_recherche, self.b_assurance):
             w.setVisible(not seul)
 
     def _trier(self) -> None:

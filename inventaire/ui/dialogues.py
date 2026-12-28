@@ -727,22 +727,38 @@ class DialoguePanne(Panneau):
         else:
             ligne(tr("Facture"), etiquette(tr("aucune facture liée à cet achat"), "discret"))
 
+        # La panne et le nom : écrits ici, ils complètent le message et le dossier PDF.
+        self.panne, self.mon_nom = QLineEdit(), QLineEdit(self.db.param("mon_nom"))
+        self.panne.setPlaceholderText(tr("Par exemple : ne s'allume plus depuis lundi"))
+        self.mon_nom.setPlaceholderText(tr("facultatif"))
+        self.panne.textEdited.connect(self._decrire)
+        saisie = Groupe()
+        saisie.addRow(tr("Que se passe-t-il ?"), self.panne)
+        saisie.addRow(tr("Votre nom"), self.mon_nom)
+        self._ligne_panne = sav.panne_a_decrire()
+
         self.message = QPlainTextEdit(fiche["message"])
         self.message.setMinimumHeight(170)
         self.message.setObjectName("nu")
-        self.confirmation = etiquette("", "petit", niveau="ok")
+        self.confirmation = etiquette("", niveau="ok")         # sans nom : sinon la couleur du niveau est ignorée
         carte = Carte(tr("Message pour le SAV, prêt à copier"), 12)
         carte.ajouter(self.message)
         note = etiquette(tr("Rappels indicatifs, pas des conseils juridiques."), "aide")
         note.setContentsMargins(16, 0, 16, 0)
         contenu = QWidget()
-        contenu.setLayout(colonne(etiquette(achat["nom"], "titre2", retour_ligne=True), grille, carte, note, None,
+        contenu.setLayout(colonne(etiquette(achat["nom"], "titre2", retour_ligne=True), saisie, grille, carte, note,
+                                  None,
                                   espace=16))
         contenu.layout().setContentsMargins(22, 0, 22, 14)
-        boutons = rangee(bouton(tr("Ouvrir un dossier SAV"), self._ouvrir_dossier), self.confirmation, None,
-                         bouton(tr("Fermer"), self.accept), bouton(tr("Copier le message"), self._copier, principal=True))
+        self.b_pdf = bouton(tr("Créer le dossier PDF…"), self._creer_pdf, principal=True,
+                            aide=tr("Le message, la photo et la facture dans un seul fichier, à envoyer au magasin"))
+        boutons = rangee(bouton(tr("Ouvrir un dossier SAV"), self._ouvrir_dossier), None,
+                         bouton(tr("Copier le message"), self._copier), self.b_pdf)
         boutons.setContentsMargins(22, 0, 22, 18)
-        self.setLayout(colonne(zone_defilante(contenu), boutons, espace=10))
+        self.confirmation.setContentsMargins(22, 0, 22, 0)
+        self.confirmation.setAlignment(a_droite)
+        self.confirmation.hide()
+        self.setLayout(colonne(zone_defilante(contenu), self.confirmation, boutons, espace=10))
         self.layout().setStretch(0, 1)
 
     @staticmethod
@@ -751,9 +767,49 @@ class DialoguePanne(Panneau):
         label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         return label
 
+    def _dire(self, texte: str, niveau: str = "ok") -> None:
+        self.confirmation.setText(texte)
+        definir_niveau(self.confirmation, niveau)
+        self.confirmation.show()
+        self.ajuster()
+
+    def _decrire(self, texte: str) -> None:
+        """Ce qui est écrit en haut prend sa place dans le message, sans toucher au reste (il a pu être modifié)."""
+        lignes = self.message.toPlainText().split("\n")
+        debut = lignes.index(sav.avant_la_panne()) + 1 if sav.avant_la_panne() in lignes else 0
+        if self._ligne_panne not in lignes[debut:]:
+            return                                             # ligne réécrite à la main dans le message : on la garde
+        nouvelle = texte.strip() or sav.panne_a_decrire()
+        lignes[lignes.index(self._ligne_panne, debut)] = nouvelle
+        self._ligne_panne = nouvelle
+        self.message.setPlainText("\n".join(lignes))
+
     def _copier(self) -> None:
         QGuiApplication.clipboard().setText(self.message.toPlainText())
-        self.confirmation.setText(tr("Message copié."))
+        self._dire(tr("Message copié."))
+
+    def _creer_pdf(self) -> None:
+        from .. import dossiers_pdf
+        from .dossiers import creer, demander_emplacement
+        if sav.panne_a_decrire() in self.message.toPlainText():
+            self._dire(tr("Dites d'abord ce qui se passe."), "orange")
+            self.panne.setFocus()
+            return
+        nom_objet = self.db.valeur("SELECT nom FROM achats WHERE id = ?", (self.achat_id,), "")
+        chemin = demander_emplacement(tr("Dossier de panne"), f"{tr('panne')}_{nom_objet[:60]}.pdf")
+        if chemin is None or not self.db.ouverte:
+            return
+        nom = self.mon_nom.text().strip()
+        if nom != self.db.param("mon_nom"):
+            self.db.definir_param("mon_nom", nom)
+        contenu = dossiers_pdf.preparer_panne(self.db, self.achat_id, self.message.toPlainText(), nom)
+        self.b_pdf.setEnabled(False)
+        self._dire(tr("Création du PDF…"), "gris")
+        creer(self.ctx, tr("Dossier de panne"), lambda: dossiers_pdf.panne(contenu), chemin, quand_fini=self._pdf_cree)
+
+    def _pdf_cree(self, reussi: bool) -> None:
+        self.b_pdf.setEnabled(True)
+        self.confirmation.hide()
 
     def _ouvrir_dossier(self) -> None:
         if modifier_dossier_sav(self, self.ctx, achat_id=self.achat_id):

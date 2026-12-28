@@ -61,7 +61,7 @@ _POIDS, _OPTIQUE = QFont.Tag("wght"), QFont.Tag("opsz")
 _chargee = False
 
 
-def _charger_police() -> None:
+def charger_police() -> None:
     """Inter (licence SIL OFL, livrée avec l'appli). Sans elle, Qt prend Segoe UI."""
     global _chargee
     if not _chargee:
@@ -247,7 +247,7 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
         return                                       # déjà appliqué (au démarrage, après le mot de passe)
     couleurs.clear()
     couleurs.update(choisies)
-    _charger_police()
+    charger_police()
     premiere = appli.property("style_pose") is None            # la forme ne change jamais : seules les couleurs
     if premiere:
         appli.setProperty("style_pose", True)

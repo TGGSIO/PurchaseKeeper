@@ -417,6 +417,22 @@ def lancer(appli: QApplication, ctx, fenetre, sortie: Path) -> int:
     return code
 
 
+def essai_dossiers_pdf(ctx, rapport, achat_id: int) -> None:
+    """Dossier pour l'assurance (protégé) et dossier de panne, relus après leur création."""
+    from . import achats, dossiers_pdf, sav
+    from .paresseux import pymupdf
+    secret = "essai du dossier"
+    message = sav.fiche_panne(ctx.db, achat_id)["message"]
+    faits = {"assurance": (dossiers_pdf.assurance(dossiers_pdf.preparer(ctx.db, achats.possedes(ctx.db)), "", secret), secret),
+             "panne": (dossiers_pdf.panne(dossiers_pdf.preparer_panne(ctx.db, achat_id, message, "Essai")), "")}
+    for nom, (resultat, mot_de_passe) in faits.items():
+        with pymupdf.open(stream=resultat.octets, filetype="pdf") as pdf:
+            lisible = (not mot_de_passe or pdf.needs_pass and pdf.authenticate(mot_de_passe)) and pdf[0].get_text().strip()
+        rapport[f"dossier_{nom}"] = {"pages": resultat.pages, "illisibles": resultat.illisibles}
+        if not lisible:
+            rapport["erreurs"].append(f"dossier {nom} : PDF illisible")
+
+
 def _lancer(appli: QApplication, ctx, fenetre, sortie: Path) -> int:
     from .factures import lecture
     from .ui.dialogues import DialogueAchat, DialoguePanne, DialogueSAV
@@ -483,6 +499,9 @@ def _lancer(appli: QApplication, ctx, fenetre, sortie: Path) -> int:
         dialogue("achat", lambda: DialogueAchat(fenetre, ctx, premier))
         dialogue("panne", lambda: DialoguePanne(fenetre, ctx, premier))
         dialogue("sav", lambda: DialogueSAV(fenetre, ctx, achat_id=premier))
+        from .ui.dossiers import PanneauAssurance
+        dialogue("assurance", lambda: PanneauAssurance(fenetre, ctx))
+        essayer("dossiers PDF", lambda: essai_dossiers_pdf(ctx, rapport, premier))
 
     # Lecture d'une facture : PDF (texte direct) puis image (OCR)
     with tempfile.TemporaryDirectory() as tmp:

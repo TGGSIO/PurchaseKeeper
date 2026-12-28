@@ -48,12 +48,10 @@ PurchaseKeeper garde la trace de ce que vous achetez : l'objet, sa facture, ses 
 - **Privée** : tout reste sur votre ordinateur, chiffré avec votre mot de passe.
 - **Gratuite et ouverte** : pas de publicité, pas de compte, pas de version payante. Tout le code est ici.
 
-### Nouveau dans la version 3.4
+### Nouveau dans la version 3.5
 
-- PurchaseKeeper marche maintenant sur **Mac**, avec une puce Apple ou un processeur Intel.
-- L'appli parle **5 langues**. Un bouton en bas à gauche permet d'en changer.
-- L'appli **s'ouvre plus vite**, et les listes, la recherche et les thèmes répondent tout de suite, même avec des milliers d'achats.
-- Une facture en attente de vérification **reste dans la liste** si vous fermez ou verrouillez l'appli en plein milieu.
+- Un **dossier pour l'assurance** : un seul PDF avec tout ce que vous avez, les prix, photos, numéros de série et factures d'origine. Tous vos objets ou seulement certains, avec un mot de passe si vous voulez.
+- Un **dossier de panne** : le message au magasin, la photo et la facture dans un seul PDF, prêt à envoyer.
 
 Les changements de chaque version sont sur la [page des versions](https://github.com/TGGSIO/PurchaseKeeper/releases/latest).
 
@@ -73,6 +71,8 @@ Les changements de chaque version sont sur la [page des versions](https://github
 | Garanties | Date de fin de chaque objet. Celles qui se terminent bientôt sont sur l'accueil |
 | Rappel | Une notification avant la fin d'une garantie, même appli fermée |
 | SAV | Un dossier par panne, avec son historique et ses documents |
+| Dossier de panne | Le message au magasin, la photo et la facture dans un seul PDF |
+| Dossier d'assurance | Un seul PDF avec vos objets, prix, photos, numéros de série et factures d'origine. Mot de passe facultatif |
 | Dépenses | Par mois et par catégorie, comparées à l'année d'avant, à exporter en CSV ou Excel |
 
 | L'appli | |
@@ -88,8 +88,8 @@ Les changements de chaque version sont sur la [page des versions](https://github
 | Ordinateur | Fichier | Il faut |
 |---|---|---|
 | Windows | `PurchaseKeeper.exe` | Windows 10 ou 11 (64 bits) |
-| Mac avec une puce Apple (M1 ou plus récent) | `PurchaseKeeper_v3.4.0_Mac_Apple.dmg` | macOS 15 ou plus récent |
-| Mac avec un processeur Intel | `PurchaseKeeper_v3.4.0_Mac_Intel.dmg` | macOS 15 ou plus récent |
+| Mac avec une puce Apple (M1 ou plus récent) | `PurchaseKeeper_v3.5.0_Mac_Apple.dmg` | macOS 15 ou plus récent |
+| Mac avec un processeur Intel | `PurchaseKeeper_v3.5.0_Mac_Intel.dmg` | macOS 15 ou plus récent |
 
 Tous les fichiers sont sur la [page des versions](https://github.com/TGGSIO/PurchaseKeeper/releases/latest).
 
@@ -119,7 +119,7 @@ Get-FileHash .\PurchaseKeeper.exe
 ```
 
 ```bash
-shasum -a 256 PurchaseKeeper_v3.4.0_Mac_Apple.dmg
+shasum -a 256 PurchaseKeeper_v3.5.0_Mac_Apple.dmg
 ```
 
 ### Mettre à jour
