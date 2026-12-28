@@ -18,7 +18,7 @@ from PySide6.QtCore import QBuffer, QByteArray, QDate, QIODevice, QLocale, QMarg
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QImage, QImageReader, QPageSize, QPainter, QPainterPath,
                            QPdfWriter, QPen, QTextLayout, QTextOption)
 
-from . import achats, chemins, langues, sav, securite
+from . import achats, chemins, langues, mac, sav, securite
 from .langues import donnee, tr
 from .outils import date_fr, euro, sans_accents
 from .paresseux import pymupdf
@@ -287,6 +287,8 @@ class _Feuille:
     def fonte(taille: float, poids: int = 400) -> QFont:
         familles = langues.polices()               # l'outil PDF confond les graisses d'une même police : une par graisse
         f = QFont([f"{nom} {poids}" for nom in familles if poids > 400 and nom.startswith("Inter")] + familles)
+        if mac.ICI and not familles[0].startswith("Inter"):      # la police de macOS est variable elle aussi
+            f.setFamilies(["Helvetica Neue", *familles])
         f.setPointSizeF(taille)
         if langues.langue not in ("hi", "bn", "ta"):    # la police indienne de Windows a ce défaut : jamais de gras
             f.setWeight(QFont.Weight(poids))

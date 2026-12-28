@@ -184,6 +184,17 @@ def test_gras_et_normal_dans_le_pdf(db):
     assert "700" in titre and ("400" in lettre or "Regular" in lettre) and "600" in fontes["Objet : panne"], fontes
 
 
+def test_police_des_pdf_sur_mac(monkeypatch):
+    """La police de macOS est variable comme Inter : le russe et l'arabe prennent Helvetica Neue, un fichier par graisse."""
+    monkeypatch.setattr(dossiers_pdf.mac, "ICI", True)
+    try:
+        for code, premiere in (("ru", "Helvetica Neue"), ("ar", "Helvetica Neue"), ("fr", "Inter 700"), ("ja", "Inter 700")):
+            langues.choisir(code)
+            assert dossiers_pdf._Feuille.fonte(26, 700).families()[0] == premiere, code
+    finally:
+        langues.choisir("fr")
+
+
 def test_panne_hors_garantie_et_message_tres_long(db):
     ident = creer_achat(db, "Radio", 20, "2015-01-01")
     p = dossiers_pdf.preparer_panne(db, ident, "Bonjour,\n" + "Longue histoire. " * 900 + "\n" + "m" * 700 + "\nFIN")

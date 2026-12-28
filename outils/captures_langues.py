@@ -107,6 +107,10 @@ def photographier(sortie: Path, code: str, theme_voulu: str) -> None:
             ("9assur", dossiers_pdf.assurance(dossiers_pdf.preparer(db, achats.possedes(db))))):
         pdf = pymupdf.open(stream=dossier.octets, filetype="pdf")
         pdf[0].get_pixmap(dpi=90).save(str(sortie / f"{code}_{nom}.png"))
+        if nom == "9panne":                              # le nom de l'objet, sous le titre, est en gras
+            _, police = max((s["size"], s["font"]) for b in pdf[0].get_text("dict")["blocks"] for l in b.get("lines", ())
+                            for s in l["spans"] if "Dell" in s["text"])
+            assert any(gras in police for gras in ("600", "700", "Bold", "Semibold")), f"pas en gras : {police}"
         print(f"  {nom} : {pdf.page_count} p., {len(dossier.octets) // 1024} Ko, {sorted({p[3] for p in pdf[0].get_fonts()})}")
 
 
