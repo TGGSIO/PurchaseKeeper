@@ -801,3 +801,17 @@ def test_les_mises_en_page_se_lisent_avec_elements():
                for n, ligne in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
                if "itemAt(" in ligne or "itemAtPosition(" in ligne]
     assert len(trouves) == 1 and trouves[0].startswith("controles.py"), trouves
+
+
+def test_le_style_est_porte_par_la_fenetre_jamais_par_l_appli(fenetre):  # noqa: F811
+    """Sur Mac, retirer la feuille de style de l'appli quand des éléments avaient déjà été affichés l'arrêtait net."""
+    from PySide6.QtWidgets import QApplication
+
+    from inventaire.ui import theme
+    application = QApplication.instance()
+    assert application.styleSheet() == "" and fenetre.styleSheet()
+    sombre = fenetre.styleSheet()
+    theme.appliquer(application, "clair")
+    assert application.styleSheet() == "" and fenetre.styleSheet() not in ("", sombre)
+    theme.appliquer(application, "sombre")
+    assert application.styleSheet() == "" and fenetre.styleSheet() == sombre

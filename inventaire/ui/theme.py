@@ -215,16 +215,16 @@ def _schema_windows(appli: QApplication) -> Qt.ColorScheme:
     return appli.styleHints().colorScheme()
 
 
-def _porteur(appli: QApplication):
-    return _fenetre if _fenetre is not None and isValid(_fenetre) else appli
+def _porteur() -> QWidget | None:
+    """La fenêtre qui porte le style. Jamais l'appli entière : retirer une feuille de l'appli change le style de tout
+    ce qui a déjà été affiché, et l'arrêtait net sur Mac."""
+    return _fenetre if _fenetre is not None and isValid(_fenetre) else None
 
 
 def preparer(fenetre: QWidget) -> None:
     """Au début de la fabrication de la fenêtre : c'est elle qui portera le style (voir « habiller »)."""
     global _fenetre
     _fenetre = fenetre
-    if QApplication.instance().styleSheet():
-        QApplication.instance().setStyleSheet("")
 
 
 def habiller(fenetre: QWidget) -> None:
@@ -242,8 +242,8 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
     else:
         choisies = CLAIR if choisi == "clair" else SOMBRE
         appli.styleHints().setColorScheme(Qt.ColorScheme.Light if choisi == "clair" else Qt.ColorScheme.Dark)
-    porteur = _porteur(appli)
-    if couleurs == choisies and _feuille and porteur.styleSheet() == _feuille:
+    porteur = _porteur()
+    if couleurs == choisies and _feuille and (porteur is None or porteur.styleSheet() == _feuille):
         return                                       # déjà appliqué (au démarrage, après le mot de passe)
     couleurs.clear()
     couleurs.update(choisies)
@@ -267,9 +267,11 @@ def appliquer(appli: QApplication, nom: str = "sombre") -> None:
     for role in (QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText, QPalette.ColorRole.WindowText):
         palette.setColor(QPalette.ColorGroup.Disabled, role, QColor(choisies["desactive"]))
     _feuille = _STYLE % choisies
-    porteur.setStyleSheet("")                        # effacée d'abord : Qt remplace une feuille 5 fois plus lentement
+    if porteur is not None:
+        porteur.setStyleSheet("")                    # effacée d'abord : Qt remplace une feuille 5 fois plus lentement
     appli.setPalette(palette)
-    porteur.setStyleSheet(_feuille)
+    if porteur is not None:
+        porteur.setStyleSheet(_feuille)
     for famille in ("QAbstractItemView", "QListView", "QTableView", "QTreeView", "QHeaderView", "QTipLabel",
                     "QMenu") if premiere else ():
         appli.setFont(police(12.5 if famille in ("QHeaderView", "QTipLabel") else 14), famille)
