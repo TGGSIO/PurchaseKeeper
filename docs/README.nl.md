@@ -37,6 +37,7 @@
 - [Vragen](#vragen)
 - [Voor ontwikkelaars](#voor-ontwikkelaars)
 - [Een probleem melden](#een-probleem-melden)
+- [Het project steunen](#het-project-steunen)
 - [Dankwoord](#dankwoord)
 - [Licentie en juridische informatie](#licentie-en-juridische-informatie)
 
@@ -293,6 +294,8 @@ Je kunt een andere map kiezen in **Instellingen**.
 
 Ja. Er is geen reclame en niets te koop.
 
+Donaties zijn vrijwillig en ontgrendelen niets.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Open een [issue](https://github.com/TGGSIO/PurchaseKeeper/issues) en vermeld:
 Plaats nooit een echte factuur, je wachtwoord of je herstelsleutel.
 
 Verbeteringen van de vertalingen zijn ook welkom: ze zijn nog niet nagelezen door moedertaalsprekers.
+
+## Het project steunen
+
+PurchaseKeeper is gratis, of je nu doneert of niet. Heb je er iets aan, dan kun je de ontwikkeling steunen:
+
+- [Ko-fi](https://ko-fi.com/tggsio): zonder account
 
 ## Dankwoord
 

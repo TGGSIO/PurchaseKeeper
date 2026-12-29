@@ -37,6 +37,7 @@
 - [Questions](#questions)
 - [Pour les développeurs](#pour-les-développeurs)
 - [Signaler un problème](#signaler-un-problème)
+- [Soutenir le projet](#soutenir-le-projet)
 - [Remerciements](#remerciements)
 - [Licence et mentions](#licence-et-mentions)
 
@@ -293,6 +294,8 @@ Vous pouvez choisir un autre dossier dans **Réglages**.
 
 Oui. Il n'y a ni publicité ni rien à acheter.
 
+Les dons sont libres et ne débloquent rien.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Ouvrez un [ticket](https://github.com/TGGSIO/PurchaseKeeper/issues) et donnez :
 Ne publiez jamais une vraie facture, votre mot de passe ni votre clé de secours.
 
 Les corrections de traduction sont aussi les bienvenues : aucune n'a encore été relue par une personne dont c'est la langue.
+
+## Soutenir le projet
+
+PurchaseKeeper est gratuit, que vous fassiez un don ou non. S'il vous est utile, vous pouvez soutenir son développement :
+
+- [Ko-fi](https://ko-fi.com/tggsio) : sans compte
 
 ## Remerciements
 

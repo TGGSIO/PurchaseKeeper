@@ -37,6 +37,7 @@
 - [Pytania](#pytania)
 - [Dla programistów](#dla-programistów)
 - [Zgłaszanie problemu](#zgłaszanie-problemu)
+- [Wsparcie projektu](#wsparcie-projektu)
 - [Podziękowania](#podziękowania)
 - [Licencja i informacje prawne](#licencja-i-informacje-prawne)
 
@@ -293,6 +294,8 @@ Inny folder można wybrać w części **Ustawienia**.
 
 Tak. Nie ma reklam ani niczego do kupienia.
 
+Datki są dobrowolne i niczego nie odblokowują.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Otwórz [zgłoszenie](https://github.com/TGGSIO/PurchaseKeeper/issues) i podaj:
 Nigdy nie publikuj prawdziwej faktury, hasła ani klucza odzyskiwania.
 
 Poprawki tłumaczeń też są mile widziane: nie sprawdzili ich jeszcze rodzimi użytkownicy języka.
+
+## Wsparcie projektu
+
+PurchaseKeeper jest darmowy, niezależnie od tego, czy wpłacisz datek. Jeśli Ci się przydaje, możesz wesprzeć jego rozwój:
+
+- [Ko-fi](https://ko-fi.com/tggsio): bez konta
 
 ## Podziękowania
 

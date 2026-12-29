@@ -37,6 +37,7 @@
 - [Maswali](#maswali)
 - [Kwa wasanidi programu](#kwa-wasanidi-programu)
 - [Kuripoti tatizo](#kuripoti-tatizo)
+- [Kuunga mkono mradi](#kuunga-mkono-mradi)
 - [Shukrani](#shukrani)
 - [Leseni na taarifa ya kisheria](#leseni-na-taarifa-ya-kisheria)
 
@@ -293,6 +294,8 @@ Unaweza kuchagua folda nyingine katika **Mipangilio**.
 
 Ndiyo. Hakuna matangazo wala cha kununua.
 
+Michango ni ya hiari na haifungui kipengele chochote cha ziada.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Fungua [ripoti](https://github.com/TGGSIO/PurchaseKeeper/issues) na utoe:
 Kamwe usichapishe ankara halisi, nenosiri lako au ufunguo wako wa kurejesha.
 
 Marekebisho ya tafsiri yanakaribishwa pia: bado hazijakaguliwa na wazungumzaji asilia.
+
+## Kuunga mkono mradi
+
+PurchaseKeeper ni bure, uchangie au usichangie. Ikiwa inakusaidia, unaweza kuunga mkono uendelezaji wake:
+
+- [Ko-fi](https://ko-fi.com/tggsio): bila akaunti
 
 ## Shukrani
 

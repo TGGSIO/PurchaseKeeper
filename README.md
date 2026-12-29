@@ -37,6 +37,7 @@
 - [Questions](#questions)
 - [For developers](#for-developers)
 - [Report a problem](#report-a-problem)
+- [Support the project](#support-the-project)
 - [Credits](#credits)
 - [License and legal notice](#license-and-legal-notice)
 
@@ -293,6 +294,8 @@ You can choose another folder in **Settings**.
 
 Yes. There are no ads and nothing to buy.
 
+Donations are optional and unlock nothing.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Open an [issue](https://github.com/TGGSIO/PurchaseKeeper/issues) and give:
 Never post a real invoice, your password or your recovery key.
 
 Corrections to the translations are welcome too: they have not been proofread by native speakers yet.
+
+## Support the project
+
+PurchaseKeeper is free, whether you donate or not. If it is useful to you, you can support its development:
+
+- [Ko-fi](https://ko-fi.com/tggsio): no account needed
 
 ## Credits
 

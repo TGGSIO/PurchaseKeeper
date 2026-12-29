@@ -37,6 +37,7 @@
 - [Sorular](#sorular)
 - [Geliştiriciler için](#geliştiriciler-için)
 - [Sorun bildirme](#sorun-bildirme)
+- [Projeyi destekleme](#projeyi-destekleme)
 - [Teşekkürler](#teşekkürler)
 - [Lisans ve yasal bilgi](#lisans-ve-yasal-bilgi)
 
@@ -293,6 +294,8 @@ PurchaseKeeper hiçbir şey toplamaz: hesap yok, istatistik yok, reklam yok. Al�
 
 Evet. Reklam ve satın alınacak bir şey yok.
 
+Bağışlar isteğe bağlıdır ve hiçbir özelliğin kilidini açmaz.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Bir [sorun kaydı](https://github.com/TGGSIO/PurchaseKeeper/issues) açın ve ş
 Gerçek bir faturayı, parolanızı veya kurtarma anahtarınızı asla yayımlamayın.
 
 Çeviri düzeltmeleri de memnuniyetle karşılanır: ana dili konuşanlar henüz gözden geçirmedi.
+
+## Projeyi destekleme
+
+Bağış yapsanız da yapmasanız da PurchaseKeeper ücretsizdir. İşinize yarıyorsa geliştirilmesine destek olabilirsiniz:
+
+- [Ko-fi](https://ko-fi.com/tggsio): hesap gerekmez
 
 ## Teşekkürler
 

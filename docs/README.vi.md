@@ -37,6 +37,7 @@
 - [Câu hỏi](#câu-hỏi)
 - [Dành cho nhà phát triển](#dành-cho-nhà-phát-triển)
 - [Báo sự cố](#báo-sự-cố)
+- [Ủng hộ dự án](#ủng-hộ-dự-án)
 - [Ghi công](#ghi-công)
 - [Giấy phép và thông tin pháp lý](#giấy-phép-và-thông-tin-pháp-lý)
 
@@ -293,6 +294,8 @@ Bạn có thể chọn thư mục khác trong **Cài đặt**.
 
 Có. Không có quảng cáo và không có gì phải mua.
 
+Việc ủng hộ là tự nguyện và không mở khóa thêm gì.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Mở một [báo cáo](https://github.com/TGGSIO/PurchaseKeeper/issues) và ghi 
 Đừng bao giờ đăng hóa đơn thật, mật khẩu hoặc khóa khôi phục của bạn.
 
 Chúng tôi cũng hoan nghênh việc sửa bản dịch: chưa có người bản ngữ nào rà soát.
+
+## Ủng hộ dự án
+
+PurchaseKeeper miễn phí, dù bạn có ủng hộ hay không. Nếu ứng dụng hữu ích với bạn, bạn có thể ủng hộ việc phát triển:
+
+- [Ko-fi](https://ko-fi.com/tggsio): không cần tài khoản
 
 ## Ghi công
 

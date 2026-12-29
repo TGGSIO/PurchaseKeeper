@@ -37,6 +37,7 @@
 - [Fragen](#fragen)
 - [Für Entwickler](#für-entwickler)
 - [Ein Problem melden](#ein-problem-melden)
+- [Das Projekt unterstützen](#das-projekt-unterstützen)
 - [Danksagung](#danksagung)
 - [Lizenz und Hinweise](#lizenz-und-hinweise)
 
@@ -293,6 +294,8 @@ Unter **Einstellungen** können Sie einen anderen Ordner wählen.
 
 Ja. Es gibt keine Werbung und nichts zu kaufen.
 
+Spenden sind freiwillig und schalten nichts frei.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Der Code und seine Kommentare sind auf Französisch. Einige Teile, etwa die Pake
 Veröffentlichen Sie nie eine echte Rechnung, Ihr Passwort oder Ihren Wiederherstellungsschlüssel.
 
 Korrekturen an den Übersetzungen sind ebenfalls willkommen: Sie wurden noch nicht von Muttersprachlern geprüft.
+
+## Das Projekt unterstützen
+
+PurchaseKeeper ist kostenlos, ob Sie spenden oder nicht. Wenn die App Ihnen nützt, können Sie ihre Entwicklung unterstützen:
+
+- [Ko-fi](https://ko-fi.com/tggsio): ohne Konto
 
 ## Danksagung
 

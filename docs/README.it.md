@@ -37,6 +37,7 @@
 - [Domande](#domande)
 - [Per gli sviluppatori](#per-gli-sviluppatori)
 - [Segnalare un problema](#segnalare-un-problema)
+- [Sostenere il progetto](#sostenere-il-progetto)
 - [Ringraziamenti](#ringraziamenti)
 - [Licenza e note legali](#licenza-e-note-legali)
 
@@ -293,6 +294,8 @@ Puoi scegliere un'altra cartella in **Impostazioni**.
 
 Sì. Non c'è pubblicità e non c'è niente da comprare.
 
+Le donazioni sono facoltative e non sbloccano nulla.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Apri una [segnalazione](https://github.com/TGGSIO/PurchaseKeeper/issues) e indic
 Non pubblicare mai una fattura vera, la tua password o la tua chiave di recupero.
 
 Anche le correzioni alle traduzioni sono benvenute: nessun madrelingua le ha ancora rilette.
+
+## Sostenere il progetto
+
+PurchaseKeeper è gratuito, che tu faccia una donazione o no. Se ti è utile, puoi sostenerne lo sviluppo:
+
+- [Ko-fi](https://ko-fi.com/tggsio): senza account
 
 ## Ringraziamenti
 

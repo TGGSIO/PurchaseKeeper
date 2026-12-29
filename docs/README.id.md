@@ -37,6 +37,7 @@
 - [Pertanyaan](#pertanyaan)
 - [Untuk pengembang](#untuk-pengembang)
 - [Melaporkan masalah](#melaporkan-masalah)
+- [Mendukung proyek](#mendukung-proyek)
 - [Kredit](#kredit)
 - [Lisensi dan informasi hukum](#lisensi-dan-informasi-hukum)
 
@@ -293,6 +294,8 @@ Anda bisa memilih folder lain di **Pengaturan**.
 
 Ya. Tidak ada iklan dan tidak ada yang perlu dibeli.
 
+Donasi bersifat sukarela dan tidak membuka fitur apa pun.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Buka [laporan](https://github.com/TGGSIO/PurchaseKeeper/issues) dan sertakan:
 Jangan pernah memposting faktur asli, kata sandi, atau kunci pemulihan Anda.
 
 Perbaikan terjemahan juga diterima: teksnya belum diperiksa oleh penutur asli.
+
+## Mendukung proyek
+
+PurchaseKeeper gratis, baik Anda berdonasi maupun tidak. Jika bermanfaat bagi Anda, Anda dapat mendukung pengembangannya:
+
+- [Ko-fi](https://ko-fi.com/tggsio): tanpa akun
 
 ## Kredit
 

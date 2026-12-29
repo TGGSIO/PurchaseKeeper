@@ -37,6 +37,7 @@
 - [Mga tanong](#mga-tanong)
 - [Para sa mga developer](#para-sa-mga-developer)
 - [Mag-report ng problema](#mag-report-ng-problema)
+- [Suportahan ang proyekto](#suportahan-ang-proyekto)
 - [Mga pasasalamat](#mga-pasasalamat)
 - [Lisensya at legal na paalala](#lisensya-at-legal-na-paalala)
 
@@ -293,6 +294,8 @@ Makakapili ka ng ibang folder sa **Mga setting**.
 
 Oo. Walang ad at walang kailangang bilhin.
 
+Kusang-loob ang mga donasyon at walang nabubuksang dagdag na feature.
+
 </details>
 
 <details>
@@ -427,6 +430,12 @@ Magbukas ng [issue](https://github.com/TGGSIO/PurchaseKeeper/issues) at ibigay a
 Huwag kailanman mag-post ng totoong resibo, ng password mo o ng recovery key mo.
 
 Malugod ding tinatanggap ang mga pagwawasto sa salin: hindi pa ito nasusuri ng mga katutubong nagsasalita.
+
+## Suportahan ang proyekto
+
+Libre ang PurchaseKeeper, mag-donate ka man o hindi. Kung nakakatulong ito sa iyo, puwede mong suportahan ang pag-develop nito:
+
+- [Ko-fi](https://ko-fi.com/tggsio): hindi kailangan ng account
 
 ## Mga pasasalamat
 
