@@ -162,8 +162,6 @@ TEXTES = {
     "Prix unitaire": "Birim fiyat",
     "Qté": "Adet",
     "Réception": "Teslim",
-    "Découper la facture": "Faturayı böl",
-    "Ré-analyser la facture": "Faturayı yeniden oku",
     "Fichier": "Dosya",
     "\n— page suivante —\n": "\n— sonraki sayfa —\n",
     "(aucun texte lu)": "(metin okunamadı)",
@@ -864,8 +862,8 @@ TEXTES = {
         "Oluşturma geri alındı: alışveriş, fatura ve paket silindi.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "Özgün dosya artık yok: düzeltmek için alışverişi açın.",
-    "Découper": "Böl",
-    "{0} la facture : {1}": "{0}, fatura: {1}",
+    "Vérifier la facture : {0}": "Faturayı kontrol et: {0}",
+    "Découper la facture : {0}": "Faturayı böl: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "“{0}” atlandı (hiçbir şey kaydedilmedi).",
     "Factures traitées": "İşlenen faturalar",
     "Résultat": "Sonuç",
@@ -1258,6 +1256,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- Satın alma tarihi: {0}",
     "- Date de réception : {0}": "- Teslim tarihi: {0}",
     " (commande n° {0})": " (sipariş no {0})",
+    "n° {0}": "no. {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "Garanti kapsamında talep - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "Bu ürün {0} tarihine kadar garanti kapsamındadır. Yasal uygunluk garantisi uyarınca (Fransız Tüketici Kanunu L. 217-3 ve devamı) onarılmasını veya değiştirilmesini rica ediyorum.",

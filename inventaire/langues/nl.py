@@ -162,8 +162,6 @@ TEXTES = {
     "Prix unitaire": "Prijs per stuk",
     "Qté": "Aantal",
     "Réception": "Ontvangen",
-    "Découper la facture": "Factuur splitsen",
-    "Ré-analyser la facture": "Factuur opnieuw lezen",
     "Fichier": "Bestand",
     "\n— page suivante —\n": "\n— volgende pagina —\n",
     "(aucun texte lu)": "(geen tekst gelezen)",
@@ -872,8 +870,8 @@ TEXTES = {
         "Ongedaan gemaakt: aankoop, factuur en pakket verwijderd.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "Het originele bestand is niet meer beschikbaar: open de aankoop om die te corrigeren.",
-    "Découper": "Splitsen",
-    "{0} la facture : {1}": "{0} van de factuur: {1}",
+    "Vérifier la facture : {0}": "Factuur controleren: {0}",
+    "Découper la facture : {0}": "Factuur splitsen: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "“{0}” overgeslagen (er is niets opgeslagen).",
     "Factures traitées": "Verwerkte facturen",
     "Résultat": "Resultaat",
@@ -1274,6 +1272,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- Aankoopdatum: {0}",
     "- Date de réception : {0}": "- Ontvangstdatum: {0}",
     " (commande n° {0})": " (bestelling nr. {0})",
+    "n° {0}": "nr. {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "Garantieaanvraag - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "Dit artikel valt onder garantie tot {0}. Op grond van de wettelijke conformiteitsgarantie (artikel L. 217-3 e.v. van de Franse consumentenwet) vraag ik u het te repareren of te vervangen.",

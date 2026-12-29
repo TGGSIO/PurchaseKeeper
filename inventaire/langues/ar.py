@@ -161,8 +161,6 @@ TEXTES = {
     "Prix unitaire": "سعر الوحدة",
     "Qté": "الكمية",
     "Réception": "الاستلام",
-    "Découper la facture": "تقسيم الفاتورة",
-    "Ré-analyser la facture": "إعادة قراءة الفاتورة",
     "Fichier": "الملف",
     "\n— page suivante —\n": "\n— الصفحة التالية —\n",
     "(aucun texte lu)": "(لم يُقرأ أي نص)",
@@ -852,8 +850,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "تم التراجع: حُذفت عملية الشراء والفاتورة والطرد.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "لم يعد الملف الأصلي متاحًا: افتح عملية الشراء لتصحيحها.",
-    "Découper": "تقسيم",
-    "{0} la facture : {1}": "{0} في الفاتورة: {1}",
+    "Vérifier la facture : {0}": "مراجعة الفاتورة: {0}",
+    "Découper la facture : {0}": "تقسيم الفاتورة: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "تم تجاهل «{0}» (لم يُحفظ شيء).",
     "Factures traitées": "الفواتير المعالجة",
     "Résultat": "النتيجة",
@@ -1242,6 +1240,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- تاريخ الشراء: {0}",
     "- Date de réception : {0}": "- تاريخ الاستلام: {0}",
     " (commande n° {0})": " (الطلب رقم {0})",
+    "n° {0}": "رقم {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "طلب بموجب الضمان - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "هذا المنتج مشمول بالضمان حتى {0}. بموجب الضمان القانوني للمطابقة (المادة L. 217-3 وما يليها من قانون الاستهلاك الفرنسي)، أطلب إصلاحه أو استبداله.",

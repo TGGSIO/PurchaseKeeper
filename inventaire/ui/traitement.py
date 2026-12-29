@@ -578,8 +578,9 @@ class TraitementFactures(QObject):
         page = self.page_de_verification(chemin, lu, extraction, empreinte, raisons,
                                          automatique.joints_attente(attente))
         from .decoupage import PageDecoupage
-        verbe = tr("Découper") if isinstance(page, PageDecoupage) else tr("Vérifier")
-        page.setWindowTitle(tr("{0} la facture : {1}", verbe, attente['nom_original'] or chemin.name))
+        nom = attente['nom_original'] or chemin.name
+        page.setWindowTitle(tr("Découper la facture : {0}", nom) if isinstance(page, PageDecoupage)
+                            else tr("Vérifier la facture : {0}", nom))
         finie = []
 
         def fermee(code: int) -> None:

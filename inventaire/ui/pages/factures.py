@@ -7,7 +7,7 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QKeySequence, QPen, QShortcut
+from PySide6.QtGui import QColor, QFontMetrics, QKeySequence, QPen, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QLabel, QLineEdit, QPlainTextEdit,
                                QRadioButton, QSplitter, QTableWidget, QTableWidgetItem, QWidget)
 
@@ -18,8 +18,8 @@ from ...factures.enregistrement import LigneSaisie, Saisie
 from ...factures.extraction import Extraction, extraire, frais_de_port
 from ...outils import date_fr, decimal, euro, lire_saisie, pluriel
 from .. import theme
-from ..composants import (Cel, ChampChoix, ChampDate, ChampMontant, Liste, Page, Rendu, bouton, carte_liste, cel_date,
-                          cel_euro, colonne, confirmer, definir_niveau, etiquette, executer, informer, rangee,
+from ..composants import (Cel, ChampChoix, ChampDate, ChampMontant, Liste, MessageBas, Page, RangeeSouple, Rendu, bouton,
+                          carte_liste, cel_date, cel_euro, colonne, confirmer, definir_niveau, etiquette, executer, informer, rangee,
                           zone_defilante)
 from ..controles import Entree, Groupe, Icone, Interrupteur, Onglets, Repli, Surface
 from ..dialogues import FILTRE_FACTURES, choix_categories, choix_magasins, ouvrir_fichier       # noqa: F401
@@ -99,9 +99,17 @@ class Apercu(Visionneuse):
     « Ouvrir le fichier » l'affiche en grand dans la visionneuse, toujours dans l'appli."""
 
     def __init__(self, chemin: Path):
-        super().__init__(chemin)
-        self.barre.addWidget(bouton(tr("Ouvrir le fichier"), lambda: voir_fichier(self.chemin), court=True,
-                                    aide=tr("Afficher la facture en grand, dans l'appli")))
+        super().__init__(chemin, bouton(tr("Ouvrir le fichier"), lambda: voir_fichier(self.chemin), court=True,
+                                        aide=tr("Afficher la facture en grand, dans l'appli")))
+
+
+def sur_deux_lignes(texte: str, largeur: int = 235) -> str:
+    """Un choix trop long passe à la ligne : Qt ne le fait pas seul, et la page serait coupée à droite."""
+    mots, mesure = texte.split(" "), QFontMetrics(theme.police(13)).horizontalAdvance
+    if mesure(texte) <= largeur or len(mots) < 2:
+        return texte
+    coupes = [(" ".join(mots[:i]), " ".join(mots[i:])) for i in range(1, len(mots))]
+    return "\n".join(min(coupes, key=lambda c: max(mesure(c[0]), mesure(c[1]))))
 
 
 class TableArticles(QTableWidget):
@@ -152,11 +160,12 @@ class DialogueVerification(PanneauPage):
         separateur.setStretchFactor(1, 6)
         separateur.setSizes([600, 680])
 
-        self.message = etiquette("", niveau="rouge")
-        self.message.setWordWrap(True)
-        bas = rangee(etiquette(tr("Rien n'est enregistré avant de valider."), "aide"), self.message,
+        aide = etiquette(tr("Rien n'est enregistré avant de valider."), "aide", retour_ligne=True)
+        self.message = MessageBas(aide)
+        bas = rangee(aide, self.message,
                      bouton(tr("Ignorer cette facture"), self.reject),
                      bouton(tr("Valider et enregistrer"), self._valider, principal=True), espace=10)
+        bas.setStretch(0, 1)
         bas.setStretch(1, 1)
         bas.setContentsMargins(20, 0, 20, 16)
         self.setLayout(colonne(separateur, bas, espace=12))
@@ -278,8 +287,8 @@ class DialogueVerification(PanneauPage):
             self._ajouter_ligne(ligne.nom, ligne.quantite, ligne.prix)
         self.articles.itemChanged.connect(lambda _: self._actualiser_ecart())
 
-        self.par_ligne = QRadioButton(tr("Un achat par ligne"))
-        self.un_seul = QRadioButton(tr("Un seul achat pour toute la facture, nommé :"))
+        self.par_ligne = QRadioButton(sur_deux_lignes(tr("Un achat par ligne")))
+        self.un_seul = QRadioButton(sur_deux_lignes(tr("Un seul achat pour toute la facture, nommé :")))
         self.nom_unique = QLineEdit(self.extraction.lignes[0].nom if len(self.extraction.lignes) == 1 else "")
         self.nom_unique.setPlaceholderText(tr("Achat {0}", self.extraction.magasin).strip())
         (self.par_ligne if self.extraction.lignes else self.un_seul).setChecked(True)
@@ -291,13 +300,14 @@ class DialogueVerification(PanneauPage):
         choix = QButtonGroup(self)                 # les deux boutons sont dans des lignes différentes
         choix.addButton(self.par_ligne)
         choix.addButton(self.un_seul)
-        actions = rangee(bouton(tr("Ajouter"), lambda: self._ajouter_ligne("", 1, None, editer=True), court=True,
-                                aide=tr("Ajouter une ligne d'article")),
-                         bouton(tr("Retirer"), self._retirer_ligne, court=True, aide=tr("Retirer les lignes choisies")),
-                         bouton(tr("Fusionner"), self._fusionner_lignes, court=True,
-                                aide=tr("Lignes choisies (Ctrl + clic) réunies en une seule")),
-                         bouton(tr("Séparer"), self._separer_ligne, court=True,
-                                aide=tr("Une ligne de quantité 3 devient 3 objets")), None, espace=5)
+        boutons = [bouton(tr("Ajouter"), lambda: self._ajouter_ligne("", 1, None, editer=True), court=True,
+                          aide=tr("Ajouter une ligne d'article")),
+                   bouton(tr("Retirer"), self._retirer_ligne, court=True, aide=tr("Retirer les lignes choisies")),
+                   bouton(tr("Fusionner"), self._fusionner_lignes, court=True,
+                          aide=tr("Lignes choisies (Ctrl + clic) réunies en une seule")),
+                   bouton(tr("Séparer"), self._separer_ligne, court=True,
+                          aide=tr("Une ligne de quantité 3 devient 3 objets"))]
+        actions = RangeeSouple(rangee(*boutons[:2], None, espace=5), rangee(*boutons[2:], None, espace=5))
         groupe = Groupe(tr("Articles"))
         tableau = QWidget()
         tableau.setLayout(colonne(self.articles, actions, self.ecart, espace=8))

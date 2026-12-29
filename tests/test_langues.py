@@ -322,3 +322,76 @@ def test_choix_de_fichier_ouvert_dans_toutes_les_langues(tmp_path, monkeypatch, 
                     if '/ tr("Documents")' in p.read_text(encoding="utf-8")]
     finally:
         langues.choisir("fr")
+
+
+LARGEURS = r'''
+import os, sys
+from pathlib import Path
+from inventaire import langues
+langues.choisir(sys.argv[2])
+import pymupdf
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QAbstractButton, QApplication, QScrollArea, QSplitter
+from inventaire import chemins
+from inventaire.base import Base
+from inventaire.factures import decoupage, lecture
+from inventaire.factures.extraction import extraire
+from inventaire.ui import mouvement, theme
+from inventaire.ui.contexte import Contexte
+from inventaire.ui.decoupage import PageDecoupage
+from inventaire.ui.fenetre import Fenetre
+from inventaire.ui.ia import ServiceIA
+from inventaire.ui.pages.factures import DialogueVerification
+from inventaire.ui.traitement import TraitementFactures
+mouvement.force = False
+appli = QApplication([])
+from inventaire.ui import envers
+envers.installer(appli); theme.appliquer(appli, "clair")
+ctx = Contexte(Base(chemins.chemin_base())); ctx.ia = ServiceIA(ctx); ctx.traitement = TraitementFactures(ctx)
+f = Fenetre(ctx)
+f.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)              # vraies polices, mais rien à l'écran
+f.resize(f.minimumSize()); f.show()
+pdf = Path(sys.argv[1]); d = pymupdf.open()
+texte = "Boulanger\\nFacture N BL-2026-88771\\nDate 21/06/2026\\nCasque audio Sony 1 99,99 99,99\\nTotal TTC 99,99"
+for _ in range(3):                                      # trois pages : les flèches prennent aussi de la place
+    d.new_page().insert_text((60, 60), texte)
+d.save(pdf); d.close()
+lu = lecture.Lecture(texte, "ocr", 3)
+for cree in (lambda: DialogueVerification(None, ctx, pdf, lu, extraire(texte), "e"),
+             lambda: PageDecoupage(None, ctx, pdf, lu, decoupage.decouper(texte), "e")):
+    page = cree(); page.ouvrir()
+    for _ in range(20):
+        appli.processEvents()
+    nom = type(page).__name__
+    if len(sys.argv) > 3:
+        f.grab().save(sys.argv[3] + nom + ".png")
+    separateur = page.findChild(QSplitter)
+    zone = separateur.widget(0)
+    assert isinstance(zone, QScrollArea)
+    assert zone.widget().width() <= zone.viewport().width(), (nom, zone.widget().width(), zone.viewport().width())
+    assert separateur.width() <= page.width() <= f.width() and page.minimumSizeHint().width() <= page.width(), (
+        nom, separateur.width(), page.width(), page.minimumSizeHint().width())
+    for b in page.findChildren(QAbstractButton):
+        if b.isVisible() and b.text():
+            assert b.width() >= b.minimumSizeHint().width(), (nom, b.text())
+    page.message.setText("x" * 20)
+    assert page.message.isVisible()
+    page.message.setText("")
+    assert not page.message.isVisible()
+    page.reject()
+print("REUSSI", flush=True)
+f.inactivite.arreter()
+os._exit(0)
+'''
+
+
+@pytest.mark.parametrize("code", ["fr", *TRADUITES])
+def test_verifier_et_decouper_tiennent_dans_la_plus_petite_fenetre(tmp_path, code):
+    """Les textes sont plus longs dans certaines langues : la page ne doit jamais être coupée sur le côté."""
+    (tmp_path / "d").mkdir()                                          # sans « offscreen », qui n'a pas toutes les polices
+    env = {**os.environ, "INVENTAIRE_DOSSIER": str(tmp_path / "d"),
+           "PYTHONPATH": str(RACINE), "PYTHONIOENCODING": "utf-8"}
+    env.pop("QT_QPA_PLATFORM", None)
+    r = subprocess.run([sys.executable, "-X", "utf8", "-B", "-c", LARGEURS, str(tmp_path / "f.pdf"), code], env=env,
+                       cwd=RACINE, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    assert "REUSSI" in r.stdout, r.stdout[-1500:] + r.stderr[-3000:]

@@ -162,8 +162,6 @@ TEXTES = {
     "Prix unitaire": "Cena jednostkowa",
     "Qté": "Ilość",
     "Réception": "Odbiór",
-    "Découper la facture": "Podziel fakturę",
-    "Ré-analyser la facture": "Odczytaj fakturę ponownie",
     "Fichier": "Plik",
     "\n— page suivante —\n": "\n— następna strona —\n",
     "(aucun texte lu)": "(nie odczytano tekstu)",
@@ -861,8 +859,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "Cofnięto: usunięto zakup, fakturę i paczkę.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "Oryginalny plik nie jest już dostępny: otwórz zakup, aby go poprawić.",
-    "Découper": "Podziel",
-    "{0} la facture : {1}": "{0} fakturę: {1}",
+    "Vérifier la facture : {0}": "Sprawdź fakturę: {0}",
+    "Découper la facture : {0}": "Podziel fakturę: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "„{0}” pominięto (nic nie zapisano).",
     "Factures traitées": "Przetworzone faktury",
     "Résultat": "Wynik",
@@ -1256,6 +1254,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- Data zakupu: {0}",
     "- Date de réception : {0}": "- Data odbioru: {0}",
     " (commande n° {0})": " (zamówienie nr {0})",
+    "n° {0}": "nr {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "Zgłoszenie gwarancyjne - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "Ten produkt jest objęty gwarancją do {0}. Na podstawie ustawowej gwarancji zgodności (art. L. 217-3 i następne francuskiego Kodeksu konsumenckiego) proszę o jego naprawę lub wymianę.",

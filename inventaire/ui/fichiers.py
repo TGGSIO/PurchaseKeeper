@@ -19,7 +19,7 @@ from PySide6.QtWidgets import QLabel, QScrollArea, QWidget
 from .. import chemins, mac, securite
 from ..factures import lecture
 from . import theme
-from .composants import bouton, colonne, etiquette, rangee
+from .composants import RangeeSouple, bouton, colonne, etiquette, rangee
 from .controles import BoutonIcone, Surface
 from .hote import Panneau, message
 from ..langues import tr
@@ -74,7 +74,7 @@ def afficher_dans_le_dossier(chemin: Path) -> None:
 class Visionneuse(QWidget):
     """Affiche un PDF (toutes ses pages) ou une image, avec zoom (boutons ou Ctrl + molette)."""
 
-    def __init__(self, chemin: Path | None = None):
+    def __init__(self, chemin: Path | None = None, en_plus: QWidget | None = None):
         super().__init__()
         self.chemin: Path | None = None
         self.page, self.pages, self.zoom = 0, 1, 1.0
@@ -87,11 +87,12 @@ class Visionneuse(QWidget):
         self.numero = etiquette("", "discret")
         self.b_precedente = BoutonIcone("gauche", tr("Page précédente"), lambda: self.aller(-1), 30, 15)
         self.b_suivante = BoutonIcone("droite", tr("Page suivante"), lambda: self.aller(1), 30, 15)
-        self.barre = rangee(BoutonIcone("moins", tr("Réduire"), lambda: self.zoomer(1 / 1.25), 30, 16),
-                            BoutonIcone("plus", tr("Agrandir"), lambda: self.zoomer(1.25), 30, 16),
-                            bouton(tr("Ajuster"), lambda: self.zoomer(None), aide=tr("Toute la largeur"), court=True),
-                            None, self.b_precedente, self.numero, self.b_suivante, espace=4)
-        self.setLayout(colonne(self.barre, self.zone, espace=6))
+        loupe = rangee(BoutonIcone("moins", tr("Réduire"), lambda: self.zoomer(1 / 1.25), 30, 16),
+                       BoutonIcone("plus", tr("Agrandir"), lambda: self.zoomer(1.25), 30, 16),
+                       bouton(tr("Ajuster"), lambda: self.zoomer(None), aide=tr("Toute la largeur"), court=True),
+                       None, espace=4)
+        suite = rangee(None, self.b_precedente, self.numero, self.b_suivante, *([en_plus] if en_plus else []), espace=4)
+        self.setLayout(colonne(RangeeSouple(loupe, suite, espace=4, ecartees=True), self.zone, espace=6))
         if chemin:
             self.charger(chemin)
 

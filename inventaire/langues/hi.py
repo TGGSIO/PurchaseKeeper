@@ -161,8 +161,6 @@ TEXTES = {
     "Prix unitaire": "प्रति नग कीमत",
     "Qté": "मात्रा",
     "Réception": "प्राप्ति",
-    "Découper la facture": "बिल बाँटें",
-    "Ré-analyser la facture": "बिल फिर से पढ़ें",
     "Fichier": "फ़ाइल",
     "\n— page suivante —\n": "\n— अगला पेज —\n",
     "(aucun texte lu)": "(कोई टेक्स्ट नहीं पढ़ा गया)",
@@ -856,8 +854,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "पूर्ववत हुआ: खरीदारी, बिल और पार्सल हटाए गए।",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "मूल फ़ाइल अब उपलब्ध नहीं है: ठीक करने के लिए खरीदारी खोलें।",
-    "Découper": "बाँटें",
-    "{0} la facture : {1}": "बिल से {0}: {1}",
+    "Vérifier la facture : {0}": "बिल जाँचें: {0}",
+    "Découper la facture : {0}": "बिल बाँटें: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "“{0}” छोड़ा गया (कुछ सहेजा नहीं गया)।",
     "Factures traitées": "पूरे किए गए बिल",
     "Résultat": "नतीजा",
@@ -1244,6 +1242,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- खरीद की तारीख: {0}",
     "- Date de réception : {0}": "- मिलने की तारीख: {0}",
     " (commande n° {0})": " (ऑर्डर नं. {0})",
+    "n° {0}": "नं. {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "वारंटी के तहत अनुरोध - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "इस सामान की वारंटी {0} तक है। अनुरूपता की कानूनी वारंटी (फ़्रांसीसी उपभोक्ता संहिता का अनुच्छेद L. 217-3 और आगे) के तहत अनुरोध है कि इसकी मरम्मत की जाए या इसे बदला जाए।",

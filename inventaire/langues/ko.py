@@ -155,8 +155,6 @@ TEXTES = {
     "Prix unitaire": "단가",
     "Qté": "수량",
     "Réception": "수령",
-    "Découper la facture": "청구서 나누기",
-    "Ré-analyser la facture": "청구서 다시 읽기",
     "Fichier": "파일",
     "\n— page suivante —\n": "\n— 다음 쪽 —\n",
     "(aucun texte lu)": "(읽은 글자 없음)",
@@ -816,8 +814,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "취소했습니다. 구매, 청구서, 택배를 삭제했습니다.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "원본 파일이 더 이상 없습니다. 고치려면 구매를 여세요.",
-    "Découper": "나누기",
-    "{0} la facture : {1}": "청구서에서 {0}: {1}",
+    "Vérifier la facture : {0}": "청구서 확인: {0}",
+    "Découper la facture : {0}": "청구서 나누기: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "“{0}”을(를) 무시했습니다(저장된 것 없음).",
     "Factures traitées": "처리한 청구서",
     "Résultat": "결과",
@@ -1194,6 +1192,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- 구매일: {0}",
     "- Date de réception : {0}": "- 받은 날: {0}",
     " (commande n° {0})": " (주문 번호 {0})",
+    "n° {0}": "{0}",
     "Demande de prise en charge sous garantie - {0}{1}": "보증 처리 요청 - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "이 상품은 {0}까지 보증됩니다. 적합성 법정 보증(프랑스 소비자법 L. 217-3조 이하)에 따라 수리 또는 교환을 요청합니다.",

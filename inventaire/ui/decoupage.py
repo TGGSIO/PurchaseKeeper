@@ -25,8 +25,8 @@ from ..factures.commandes import Commun
 from ..factures.decoupage import Analyse, Article, Document
 from ..factures.lecture import Lecture
 from ..outils import date_fr, decimal, lire_date, lire_saisie, pluriel
-from .composants import (ChampChoix, ChampDate, ChampMontant, EtiquetteSouple, bouton, colonne, confirmer, definir_douteux,
-                         definir_niveau, etiquette, rangee, zone_defilante)
+from .composants import (ChampChoix, ChampDate, ChampMontant, EtiquetteSouple, MessageBas, RangeeSouple, bouton, colonne,
+                         confirmer, definir_douteux, definir_niveau, etiquette, rangee, zone_defilante)
 from . import theme
 from .controles import Groupe, Interrupteur, Onglets
 from .dialogues import choix_categories, choix_magasins
@@ -58,8 +58,8 @@ class PageDecoupage(PanneauPage):
         self.retour_demande = False
         self.b_retour.clicked.disconnect()
         self.b_retour.clicked.connect(self._retour)
-        titre = tr("Ré-analyser la facture") if reanalyse else tr("Découper la facture")
-        self.setWindowTitle(f"{titre} : {self.chemin.name}")
+        self.setWindowTitle(tr("Ré-analyser la facture : {0}", self.chemin.name) if reanalyse
+                            else tr("Découper la facture : {0}", self.chemin.name))
         self._lignes: list[tuple[int, Article]] = []       # ligne du tableau -> (document, article)
         self._remplissage = False
         self._relecture = ""                         # message affiché pendant la relecture des montants
@@ -96,14 +96,15 @@ class PageDecoupage(PanneauPage):
         droite.setMinimumWidth(250)
         self.separateur = separateur
 
-        self.message = etiquette("", niveau="rouge")
-        self.message.setWordWrap(True)
+        aide = etiquette(tr("Rien n'est enregistré avant de valider."), "aide", retour_ligne=True)
+        self.message = MessageBas(aide)
         self.b_ia = bouton(tr("Corriger les totaux avec l'IA"), self._corriger_avec_ia,
                            aide=tr("L'IA locale relit les documents dont le total ne tombe pas juste ; sa proposition "
                                 "n'est reprise que si tout est vérifié"))
         self.b_valider = bouton(tr("Valider et enregistrer"), self._valider, principal=True)
-        bas = rangee(etiquette(tr("Rien n'est enregistré avant de valider."), "aide"), self.message, self.b_ia,
+        bas = rangee(aide, self.message, self.b_ia,
                      bouton(tr("Ignorer ce fichier"), self.reject), self.b_valider)
+        bas.setStretch(0, 1)
         bas.setStretch(1, 1)
         bas.setContentsMargins(20, 0, 20, 16)
         self.setLayout(colonne(separateur, bas, espace=12))
@@ -152,8 +153,10 @@ class PageDecoupage(PanneauPage):
             self.verdicts.append(verdict)
             # Sur trois lignes : le document, ses montants, le verdict (tient dans un panneau étroit).
             nom_remise = tr("Rabais") if doc.nature == "justificatif" else tr("Remise")
-            detail = colonne(case, rangee(etiquette(tr("Port"), "discret"), port, etiquette(nom_remise, "discret"), remise,
-                                          etiquette(tr("Total"), "discret"), total, None, espace=5), verdict, espace=6)
+            montants = RangeeSouple(
+                rangee(etiquette(tr("Port"), "discret"), port, etiquette(nom_remise, "discret"), remise, None, espace=5),
+                rangee(etiquette(tr("Total"), "discret"), total, None, espace=5))
+            detail = colonne(case, montants, verdict, espace=6)
             if doc.nature == "justificatif":
                 # Date de livraison : jamais sur un résumé de commande ; à compléter ici (sinon « à confirmer »).
                 livraison = ChampDate(doc.date_livraison)
@@ -189,14 +192,15 @@ class PageDecoupage(PanneauPage):
         self.tableau.setMinimumWidth(260)
         self.tableau.setMinimumHeight(260)
         self.tableau.itemChanged.connect(self._cellule_modifiee)
-        actions = rangee(
+        actions = RangeeSouple(rangee(
             bouton(tr("Fusionner"), self._fusionner, court=True,
                    aide=tr("Réunir les lignes choisies (Ctrl + clic) : deux lignes pour un même objet, ou une "
                         "désignation coupée en deux")),
             bouton(tr("Séparer"), self._separer, aide=tr("Une ligne de quantité 3 devient 3 objets"), court=True),
+            None, espace=5), rangee(
             bouton(tr("Ajouter"), self._ajouter, aide=tr("Ajouter une ligne d'article"), court=True),
             bouton(tr("Retirer"), self._retirer, danger=True, aide=tr("Retirer les lignes choisies"), court=True), None,
-            espace=5)
+            espace=5))
         actions.setContentsMargins(10, 0, 8, 0)
         aide = etiquette(tr("Double-clic sur une case pour la modifier ; Ctrl + clic pour choisir plusieurs lignes. Le port "
                          "et la remise sont répartis sur les articles au prorata de leur prix (la commande garde aussi "
@@ -247,7 +251,7 @@ class PageDecoupage(PanneauPage):
             doc = self.documents[i]
             self.tableau.insertRow(r)
             libelle = {"avoir": tr("Avoir "), "justificatif": tr("Justificatif ")}.get(doc.nature, tr("Facture ")) + (
-                doc.numero or doc.extraction.numero_commande or f"n° {i + 1}")
+                doc.numero or doc.extraction.numero_commande or tr("n° {0}", i + 1))
             cellule_doc = QTableWidgetItem(libelle)
             cellule_doc.setFlags(cellule_doc.flags() & ~Qt.ItemFlag.ItemIsEditable)
             cellule_doc.setToolTip(doc.libelle() + (tr(" (remboursement d'un article)") if doc.nature == "avoir" else ""))

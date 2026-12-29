@@ -162,8 +162,6 @@ TEXTES = {
     "Prix unitaire": "Ціна за одиницю",
     "Qté": "Кількість",
     "Réception": "Отримання",
-    "Découper la facture": "Розділити рахунок",
-    "Ré-analyser la facture": "Прочитати рахунок знову",
     "Fichier": "Файл",
     "\n— page suivante —\n": "\n— наступна сторінка —\n",
     "(aucun texte lu)": "(текст не прочитано)",
@@ -860,8 +858,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "Скасовано: покупку, рахунок і посилку видалено.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "Початкового файлу більше немає: відкрийте покупку, щоб виправити її.",
-    "Découper": "Розділити",
-    "{0} la facture : {1}": "{0} у рахунку: {1}",
+    "Vérifier la facture : {0}": "Перевірити рахунок: {0}",
+    "Découper la facture : {0}": "Розділити рахунок: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "«{0}» пропущено (нічого не збережено).",
     "Factures traitées": "Оброблені рахунки",
     "Résultat": "Результат",
@@ -1251,6 +1249,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- Дата покупки: {0}",
     "- Date de réception : {0}": "- Дата отримання: {0}",
     " (commande n° {0})": " (замовлення № {0})",
+    "n° {0}": "№ {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "Звернення за гарантією - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "Гарантія на цей товар діє до {0}. На підставі законної гарантії відповідності (ст. L. 217-3 і далі Кодексу споживання Франції) прошу відремонтувати або замінити його.",

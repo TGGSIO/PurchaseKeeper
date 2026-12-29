@@ -154,8 +154,6 @@ TEXTES = {
     "Prix unitaire": "単価",
     "Qté": "数量",
     "Réception": "受け取り",
-    "Découper la facture": "請求書を分割",
-    "Ré-analyser la facture": "請求書を読み直す",
     "Fichier": "ファイル",
     "\n— page suivante —\n": "\n— 次のページ —\n",
     "(aucun texte lu)": "（文字を読み取れませんでした）",
@@ -810,8 +808,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "取り消しました。購入、請求書、荷物を削除しました。",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "元のファイルはもうありません。修正するには購入を開いてください。",
-    "Découper": "分割",
-    "{0} la facture : {1}": "請求書から{0}：{1}",
+    "Vérifier la facture : {0}": "請求書を確認：{0}",
+    "Découper la facture : {0}": "請求書を分割：{0}",
     "« {0} » ignorée (rien n'a été enregistré).": "「{0}」を無視しました（何も保存していません）。",
     "Factures traitées": "処理した請求書",
     "Résultat": "結果",
@@ -1184,6 +1182,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- 購入日：{0}",
     "- Date de réception : {0}": "- 受取日：{0}",
     " (commande n° {0})": "（注文番号 {0}）",
+    "n° {0}": "{0}",
     "Demande de prise en charge sous garantie - {0}{1}": "保証による対応のお願い - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "この商品は {0} まで保証の対象です。契約適合に関する法定保証（フランス消費法典 L. 217-3 条以下）に基づき、修理または交換をお願いいたします。",

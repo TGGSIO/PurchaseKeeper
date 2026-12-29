@@ -1,4 +1,4 @@
 """PurchaseKeeper : achats, factures, garanties, retours, colis et dépenses."""
 
 NOM_APPLI = "PurchaseKeeper"
-VERSION = "3.5.0"
+VERSION = "3.6.0"

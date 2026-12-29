@@ -159,8 +159,6 @@ TEXTES = {
     "Prix unitaire": "ราคาต่อหน่วย",
     "Qté": "จำนวน",
     "Réception": "การรับของ",
-    "Découper la facture": "แบ่งใบเสร็จ",
-    "Ré-analyser la facture": "อ่านใบเสร็จใหม่",
     "Fichier": "ไฟล์",
     "\n— page suivante —\n": "\n— หน้าถัดไป —\n",
     "(aucun texte lu)": "(ไม่พบข้อความที่อ่านได้)",
@@ -848,8 +846,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "เลิกทำแล้ว ลบการซื้อ ใบเสร็จ และพัสดุแล้ว",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "ไม่มีไฟล์ต้นฉบับแล้ว เปิดการซื้อเพื่อแก้ไข",
-    "Découper": "แบ่ง",
-    "{0} la facture : {1}": "{0}จากใบเสร็จ: {1}",
+    "Vérifier la facture : {0}": "ตรวจใบเสร็จ: {0}",
+    "Découper la facture : {0}": "แบ่งใบเสร็จ: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "ข้าม “{0}” แล้ว (ไม่ได้บันทึกอะไร)",
     "Factures traitées": "ใบเสร็จที่จัดการแล้ว",
     "Résultat": "ผลลัพธ์",
@@ -1233,6 +1231,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- วันที่ซื้อ: {0}",
     "- Date de réception : {0}": "- วันที่ได้รับ: {0}",
     " (commande n° {0})": " (คำสั่งซื้อเลขที่ {0})",
+    "n° {0}": "เลขที่ {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "ขอใช้สิทธิ์ประกัน - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "สินค้านี้มีประกันถึง {0} จึงขอให้ซ่อมหรือเปลี่ยนสินค้าตามประกันตามกฎหมายเรื่องความตรงตามสัญญา (มาตรา L. 217-3 และมาตราต่อ ๆ ไปของประมวลกฎหมายผู้บริโภคฝรั่งเศส)",

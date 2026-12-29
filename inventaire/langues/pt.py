@@ -162,8 +162,6 @@ TEXTES = {
     "Prix unitaire": "Preço unitário",
     "Qté": "Qtd.",
     "Réception": "Recebimento",
-    "Découper la facture": "Dividir a nota fiscal",
-    "Ré-analyser la facture": "Ler a nota fiscal de novo",
     "Fichier": "Arquivo",
     "\n— page suivante —\n": "\n— próxima página —\n",
     "(aucun texte lu)": "(nenhum texto lido)",
@@ -868,8 +866,8 @@ TEXTES = {
         "Criação desfeita: compra, nota fiscal e pacote excluídos.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "O arquivo original não está mais disponível: abra a compra para corrigi-la.",
-    "Découper": "Dividir",
-    "{0} la facture : {1}": "{0} a nota fiscal: {1}",
+    "Vérifier la facture : {0}": "Verificar a nota fiscal: {0}",
+    "Découper la facture : {0}": "Dividir a nota fiscal: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "“{0}” ignorada (nada foi salvo).",
     "Factures traitées": "Notas fiscais tratadas",
     "Résultat": "Resultado",
@@ -1267,6 +1265,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- Data da compra: {0}",
     "- Date de réception : {0}": "- Data de recebimento: {0}",
     " (commande n° {0})": " (pedido nº {0})",
+    "n° {0}": "nº {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "Pedido de conserto em garantia - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "Este item está coberto pela garantia até {0}. Com base na garantia legal de conformidade (artigos L. 217-3 e seguintes do Código do Consumidor francês), solicito o conserto ou a substituição.",

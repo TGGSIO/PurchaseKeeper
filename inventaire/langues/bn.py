@@ -162,8 +162,6 @@ TEXTES = {
     "Prix unitaire": "একক দাম",
     "Qté": "পরিমাণ",
     "Réception": "গ্রহণ",
-    "Découper la facture": "বিল ভাগ করুন",
-    "Ré-analyser la facture": "বিল আবার পড়ুন",
     "Fichier": "ফাইল",
     "\n— page suivante —\n": "\n— পরের পৃষ্ঠা —\n",
     "(aucun texte lu)": "(কোনো লেখা পড়া যায়নি)",
@@ -853,8 +851,8 @@ TEXTES = {
         "ফেরানো হয়েছে: কেনাকাটা, বিল ও পার্সেল মুছে ফেলা হয়েছে।",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "আসল ফাইল আর নেই: ঠিক করতে কেনাকাটা খুলুন।",
-    "Découper": "ভাগ করুন",
-    "{0} la facture : {1}": "বিলের {0}: {1}",
+    "Vérifier la facture : {0}": "বিল যাচাই করুন: {0}",
+    "Découper la facture : {0}": "বিল ভাগ করুন: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "“{0}” বাদ দেওয়া হয়েছে (কিছু সংরক্ষণ হয়নি)।",
     "Factures traitées": "কাজ শেষ হওয়া বিল",
     "Résultat": "ফলাফল",
@@ -1241,6 +1239,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- কেনার তারিখ: {0}",
     "- Date de réception : {0}": "- পাওয়ার তারিখ: {0}",
     " (commande n° {0})": " (অর্ডার নং {0})",
+    "n° {0}": "নং {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "ওয়ারেন্টির আওতায় অনুরোধ - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "এই পণ্যের ওয়ারেন্টি {0} পর্যন্ত। সামঞ্জস্যের আইনি ওয়ারেন্টি (ফরাসি ভোক্তা আইনের L. 217-3 ও পরবর্তী ধারা) অনুযায়ী এটি মেরামত বা বদলে দেওয়ার অনুরোধ করছি।",

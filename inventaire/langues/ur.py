@@ -161,8 +161,6 @@ TEXTES = {
     "Prix unitaire": "فی عدد قیمت",
     "Qté": "تعداد",
     "Réception": "وصولی",
-    "Découper la facture": "رسید تقسیم کریں",
-    "Ré-analyser la facture": "رسید دوبارہ پڑھیں",
     "Fichier": "فائل",
     "\n— page suivante —\n": "\n— اگلا صفحہ —\n",
     "(aucun texte lu)": "(کوئی متن نہیں پڑھا گیا)",
@@ -855,8 +853,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "کالعدم ہوا: خریداری، رسید اور پارسل حذف ہو گئے۔",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "اصل فائل اب دستیاب نہیں: درست کرنے کے لیے خریداری کھولیں۔",
-    "Découper": "تقسیم کریں",
-    "{0} la facture : {1}": "رسید سے {0}: {1}",
+    "Vérifier la facture : {0}": "رسید جانچیں: {0}",
+    "Découper la facture : {0}": "رسید تقسیم کریں: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "«{0}» نظرانداز (کچھ محفوظ نہیں ہوا)۔",
     "Factures traitées": "مکمل شدہ رسیدیں",
     "Résultat": "نتیجہ",
@@ -1240,6 +1238,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- خریداری کی تاریخ: {0}",
     "- Date de réception : {0}": "- وصولی کی تاریخ: {0}",
     " (commande n° {0})": " (آرڈر نمبر {0})",
+    "n° {0}": "نمبر {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "وارنٹی کے تحت درخواست - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "اس چیز کی وارنٹی {0} تک ہے۔ مطابقت کی قانونی وارنٹی (فرانسیسی صارف قانون کی دفعہ L. 217-3 اور بعد کی) کے تحت درخواست ہے کہ اسے مرمت یا تبدیل کیا جائے۔",

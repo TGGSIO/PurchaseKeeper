@@ -5,11 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from PySide6.QtCore import QDate, QLocale, QPoint, QPointF, QRect, QRectF, QTime, QTimer, Qt, Signal
+from PySide6.QtCore import QDate, QEvent, QLocale, QPoint, QPointF, QRect, QRectF, QSize, QTime, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QIcon, QPainter, QTextCharFormat
-from PySide6.QtWidgets import (QAbstractItemView, QCalendarWidget, QCheckBox, QComboBox, QDateEdit, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QProgressBar, QScrollArea, QSizePolicy,
-                               QStyledItemDelegate, QTableWidget, QTableWidgetItem, QTimeEdit, QToolButton,
+from PySide6.QtWidgets import (QAbstractItemView, QBoxLayout, QCalendarWidget, QCheckBox, QComboBox, QDateEdit,
+                               QHBoxLayout, QHeaderView, QLabel, QLineEdit, QPlainTextEdit, QProgressBar, QScrollArea,
+                               QSizePolicy, QStyledItemDelegate, QTableWidget, QTableWidgetItem, QTimeEdit, QToolButton,
                                QVBoxLayout, QWidget,
                                QStyle, QStyleOptionComboBox, QStylePainter)
 
@@ -111,6 +111,57 @@ def rangee(*elements, marge: int = 0, espace: int = 8) -> QHBoxLayout:
         else:
             ligne.addLayout(e)
     return ligne
+
+
+class MessageBas(QLabel):
+    """Message rouge en bas d'une page : il prend la place de la phrase d'aide, qui revient quand il s'efface."""
+
+    def __init__(self, aide: QLabel):
+        super().__init__()
+        self._aide = aide
+        self.setProperty("niveau", "rouge")
+        self.setWordWrap(True)
+        self.hide()
+
+    def setText(self, texte: str) -> None:                  # noqa: N802
+        super().setText(texte)
+        self.setVisible(bool(texte))
+        self._aide.setVisible(not texte)
+
+
+class RangeeSouple(QWidget):
+    """Deux petites rangées côte à côte, ou l'une sous l'autre quand la place manque. La place en trop va à la fin,
+    ou entre les deux (`ecartees`)."""
+
+    def __init__(self, debut: QHBoxLayout, suite: QHBoxLayout, espace: int = 5, ecartees: bool = False):
+        super().__init__()
+        self._rangs = debut, suite
+        self.pile = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self.pile.setContentsMargins(0, 0, 0, 0)
+        self.pile.setSpacing(espace)
+        self.pile.addLayout(debut, 1 if ecartees else 0)
+        self.pile.addLayout(suite, 0 if ecartees else 1)
+
+    def minimumSizeHint(self) -> QSize:                 # noqa: N802
+        m = self.contentsMargins()
+        return QSize(max(r.minimumSize().width() for r in self._rangs) + m.left() + m.right(),
+                     super().minimumSizeHint().height())
+
+    def _ranger(self) -> None:
+        voulu = sum(r.minimumSize().width() for r in self._rangs) + self.pile.spacing()
+        sens = QBoxLayout.Direction.LeftToRight if voulu <= self.contentsRect().width() \
+            else QBoxLayout.Direction.TopToBottom
+        if sens != self.pile.direction():
+            self.pile.setDirection(sens)
+
+    def resizeEvent(self, evenement):                   # noqa: N802
+        super().resizeEvent(evenement)
+        self._ranger()
+
+    def event(self, evenement):
+        if evenement.type() == QEvent.Type.LayoutRequest:       # « Page 1 / 3 » vient d'apparaître, par exemple
+            self._ranger()
+        return super().event(evenement)
 
 
 def colonne(*elements, marge: int = 0, espace: int = 8) -> QVBoxLayout:

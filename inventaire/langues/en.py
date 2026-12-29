@@ -138,8 +138,6 @@ TEXTES = {
     "Prix unitaire": "Unit price",
     "Qté": "Qty",
     "Réception": "Received",
-    "Découper la facture": "Split the invoice",
-    "Ré-analyser la facture": "Read the invoice again",
     "Fichier": "File",
     "\n— page suivante —\n": "\n— next page —\n",
     "(aucun texte lu)": "(no text read)",
@@ -838,8 +836,8 @@ TEXTES = {
     "Création annulée : achat, facture et colis supprimés.": "Creation undone: purchase, invoice and parcel deleted.",
     "Le fichier d'origine n'est plus disponible : ouvrez l'achat pour le corriger.":
         "The original file is no longer available: open the purchase to correct it.",
-    "Découper": "Split",
-    "{0} la facture : {1}": "{0} the invoice: {1}",
+    "Vérifier la facture : {0}": "Check the invoice: {0}",
+    "Découper la facture : {0}": "Split the invoice: {0}",
     "« {0} » ignorée (rien n'a été enregistré).": "“{0}” ignored (nothing was saved).",
     "Factures traitées": "Invoices handled",
     "Résultat": "Result",
@@ -1230,6 +1228,7 @@ TEXTES = {
     "- Date d'achat : {0}": "- Purchase date: {0}",
     "- Date de réception : {0}": "- Delivery date: {0}",
     " (commande n° {0})": " (order no. {0})",
+    "n° {0}": "no. {0}",
     "Demande de prise en charge sous garantie - {0}{1}": "Warranty claim - {0}{1}",
     "Cet article est couvert par la garantie jusqu'au {0}. Au titre de la garantie légale de conformité (articles L. 217-3 et suivants du Code de la consommation), je vous demande sa réparation ou son remplacement.":
         "This item is under warranty until {0}. Under the legal warranty of conformity (articles L. 217-3 and following of the French Consumer Code), I am asking you to repair or replace it.",
