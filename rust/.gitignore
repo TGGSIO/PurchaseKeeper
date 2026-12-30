@@ -1,0 +1,7 @@
+target/
+moteurs/
+PurchaseKeeper/
+pont/include/
+essais/attendus/
+env.sh
+!src/factures/

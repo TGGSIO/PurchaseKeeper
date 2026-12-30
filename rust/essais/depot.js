@@ -1,0 +1,9 @@
+// Fichiers glissés, images collées : la vraie fenêtre reçoit bien les chemins. S = dossier des fichiers.
+const S = "DOSSIER", R = [], n = async () => (await api("achats", {filtres: {}, tri: "", vue: ""})).lignes.length, centre = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+$("#ecran input").value = "essai rouge vélo 42 !"; $("#ecran .btn.go").click(); await W(2500); await api("regler", {cle: "factures_auto", valeur: true}); const n0 = await n();
+await aller("achats"); await W(300); DEPOSER(700, 500, [S + "/facture2.png"]); for (let k = 0; k < 30 && await n() === n0; k++) await W(300); await W(500); R.push(["facture glissée n'importe où", await n() - n0, $("#messages").innerText]);
+const id = (await api("achats", {filtres: {recherche: "keychron"}, tri: "", vue: ""})).lignes[0].id; ouvrirFiche(id); await W(600); document.querySelectorAll(".feuille .seg button")[2].click(); await W(300);
+const z = document.querySelectorAll(".feuille [data-zone]"); DEPOSER(...centre(z[0]), [S + "/v.png", S + "/w.png"]); await W(1500); R.push(["photos glissées", document.querySelectorAll(".feuille .photos button").length]);
+[...document.querySelectorAll(".feuille .btn")].find(b => b.textContent === "Coller").click(); await W(1500); R.push(["image collée", document.querySelectorAll(".feuille .photos button").length, $("#messages").innerText.slice(-160)]);
+DEPOSER(...centre(z[0]), [S + "/i.csv"]); await W(900); R.push(["mauvais genre de fichier", document.querySelectorAll(".feuille .photos button").length, $("#messages").innerText.slice(-200)]);
+dessus().fermer(); await W(300); await aller("factures"); await W(400); $("#messages").replaceChildren(); DEPOSER(...centre($("#p-factures [data-zone]")), [S + "/i.csv"]); await W(2500); R.push(["CSV sur les factures", $("#messages").innerText]); return R;

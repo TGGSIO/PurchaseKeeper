@@ -1,0 +1,56 @@
+[package]
+name = "purchasekeeper"
+version = "3.6.0"
+edition = "2021"
+description = "PurchaseKeeper, version Rust"
+license = "MIT"
+
+[[bin]]
+name = "PurchaseKeeper"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[dependencies]
+aes = "0.9.4"
+aes-gcm = "0.11.1"
+argon2 = "0.6.0"
+base64 = "0.23.1"
+cbc = { version = "0.2.1", features = ["alloc"] }
+cfb = "0.17.0"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std", "serde"] }
+fancy-regex = "0.22.0"
+getrandom = "0.4.4"
+hkdf = "0.13.0"
+hmac = "0.13.0"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif", "bmp", "tiff"] }
+libloading = "0.9.1"
+parking_lot = "0.13.0"
+raw-window-handle = "0.6.2"
+regex = "1.13.2"
+rfd = "0.18.0"
+rusqlite = { version = "0.44.0", features = ["bundled", "serialize", "backup"] }
+rust_xlsxwriter = "0.107.0"
+scrypt = "0.12.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+sha1 = "0.11.0"
+sha2 = "0.11.3"
+tao = "0.38.1"
+unicode-bidi = "0.3.18"
+unicode-normalization = "0.1.26"
+ureq = { version = "3.6.1", default-features = false, features = ["native-tls", "gzip"] }
+webview2-com = "0.39.1"
+windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_HiDpi", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"] }
+wry = "0.58.3"
+zip = { version = "9.10.1", default-features = false, features = ["deflate", "aes-crypto"] }
+
+[build-dependencies]
+cc = "1.16.0"

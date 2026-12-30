@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'">
+<title>PurchaseKeeper</title>
+<link rel="stylesheet" href="style.css">
+<script src="js/theme.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs>
+  <symbol id="i-accueil" viewBox="0 0 20 20"><path d="M3.2 9.2L10 3.4l6.8 5.8M5 7.9v7.3c0 .7.5 1.2 1.2 1.2h7.6c.7 0 1.2-.5 1.2-1.2V7.9M8.3 16.4v-4.2h3.4v4.2"/></symbol>
+  <symbol id="i-achats" viewBox="0 0 20 20"><path d="M4.3 6.6h11.4l.8 9.1c.1.8-.5 1.4-1.3 1.4H4.8c-.8 0-1.4-.6-1.3-1.4z"/><path d="M7.2 8.8V5.7a2.8 2.8 0 0 1 5.6 0v3.1"/></symbol>
+  <symbol id="i-factures" viewBox="0 0 20 20"><path d="M5.6 2.8h5.6l4 4v8.8c0 .9-.7 1.6-1.6 1.6h-8c-.9 0-1.6-.7-1.6-1.6V4.4c0-.9.7-1.6 1.6-1.6z"/><path d="M11 3v4h4M7 10.6h6M7 13.4h4"/></symbol>
+  <symbol id="i-garanties" viewBox="0 0 20 20"><path d="M10 2.6l6.2 2.2v4.6c0 3.8-2.5 6.6-6.2 8-3.7-1.4-6.2-4.2-6.2-8V4.8z"/><path d="M7.3 9.9l2 2 3.5-3.9"/></symbol>
+  <symbol id="i-depenses" viewBox="0 0 20 20"><path d="M4 16.2v-5.6M8 16.2V7.2M12 16.2v-3.8M16 16.2V4"/></symbol>
+  <symbol id="i-parametres" viewBox="0 0 20 20"><path d="M3 6.2h7.6M15.4 6.2H17M3 13.8h1.6M9.4 13.8H17"/><circle cx="13" cy="6.2" r="2.3"/><circle cx="7" cy="13.8" r="2.3"/></symbol>
+  <symbol id="i-lune" viewBox="0 0 20 20"><path d="M16.6 12.2A7 7 0 0 1 7.8 3.4a7 7 0 1 0 8.8 8.8z"/></symbol>
+  <symbol id="i-soleil" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M4.5 15.5l1.1-1.1M14.4 5.6l1.1-1.1"/></symbol>
+  <symbol id="i-cadenas" viewBox="0 0 20 20"><rect x="4.4" y="8.8" width="11.2" height="8.2" rx="2"/><path d="M6.9 8.8V6.3a3.1 3.1 0 0 1 6.2 0v2.5"/></symbol>
+  <symbol id="i-loupe" viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="5.3"/><path d="M12.8 12.8l3.8 3.8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+  <symbol id="i-croix" viewBox="0 0 20 20"><path d="M5.4 5.4l9.2 9.2M14.6 5.4l-9.2 9.2"/></symbol>
+  <symbol id="i-points" viewBox="0 0 20 20"><path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.4"/></symbol>
+  <symbol id="i-coche" viewBox="0 0 20 20"><path d="M4 10.6l4.2 4.2L16 6"/></symbol>
+  <symbol id="i-okc" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.6"/><path d="M6.7 10.3l2.3 2.3 4.4-4.9"/></symbol>
+  <symbol id="i-attention" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.6"/><path d="M10 6v4.8M10 13.6v.1"/></symbol>
+  <symbol id="i-droite" viewBox="0 0 20 20"><path d="M7.6 4.4L13.2 10l-5.6 5.6"/></symbol>
+  <symbol id="i-gauche" viewBox="0 0 20 20"><path d="M12.4 4.4L6.8 10l5.6 5.6"/></symbol>
+  <symbol id="i-choix" viewBox="0 0 20 20"><path d="M6.6 7.6L10 4.2l3.4 3.4M6.6 12.4l3.4 3.4 3.4-3.4"/></symbol>
+  <symbol id="i-calendrier" viewBox="0 0 20 20"><rect x="3.4" y="4.4" width="13.2" height="12.2" rx="2"/><path d="M3.4 8.2h13.2M7 2.8v3M13 2.8v3"/></symbol>
+  <symbol id="i-dossier" viewBox="0 0 20 20"><path d="M2.8 6c0-.8.6-1.4 1.4-1.4h3.6l1.7 1.9h6.3c.8 0 1.4.6 1.4 1.4v6.6c0 .8-.6 1.4-1.4 1.4H4.2c-.8 0-1.4-.6-1.4-1.4z"/></symbol>
+  <symbol id="i-disque" viewBox="0 0 20 20"><rect x="3" y="4.6" width="14" height="10.8" rx="2"/><path d="M3 11.4h14M13.6 13.4h.6"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 20 20"><rect x="2.8" y="4" width="14.4" height="12" rx="2"/><circle cx="7.2" cy="8.2" r="1.4"/><path d="M3.2 14l4-3.4 2.8 2.2 3-3 4 3.8"/></symbol>
+  <symbol id="i-depot" viewBox="0 0 20 20"><path d="M10 3.2v8.6M6.6 8.6L10 12l3.4-3.4M3.6 13v1.8c0 1 .8 1.800 1.800 1.800h9.200c1 0 1.800-.8 1.800-1.800V13"/></symbol>
+  <symbol id="i-moins" viewBox="0 0 20 20"><path d="M4 10h12"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 20 20"><path d="M6.200 4v12M6.200 16l-2.700-2.700M6.200 16l2.700-2.700M13.800 16V4M13.800 4l-2.700 2.700M13.800 4l2.700 2.700"/></symbol>
+  <symbol id="i-ordinateur" viewBox="0 0 20 20"><rect x="4" y="4.2" width="12" height="8.6" rx="1.5"/><path d="M2.4 15.600h15.200"/></symbol>
+  <symbol id="i-cable" viewBox="0 0 20 20"><path d="M7 3v3.2M13 3v3.2M5.4 6.2h9.2v2.6a4.6 4.6 0 0 1-9.2 0zM10 13.4v3.800"/></symbol>
+  <symbol id="i-casque" viewBox="0 0 20 20"><path d="M3.6 12.6V10a6.4 6.4 0 0 1 12.8 0v2.6"/><rect x="3.2" y="11.2" width="3.2" height="5.2" rx="1.4"/><rect x="13.6" y="11.2" width="3.2" height="5.2" rx="1.4"/></symbol>
+  <symbol id="i-outil" viewBox="0 0 20 20"><path d="M12.3 7.7a3.7 3.7 0 0 0 4.7-4.5l-2.3 2.2-2-.5-.5-2 2.3-2.2" transform="translate(-.2 1.2)"/><path d="M12 9L5.800 15.200a1.500 1.500 0 0 1-2.100-2.100L9.900 6.900"/></symbol>
+  <symbol id="i-telephone" viewBox="0 0 20 20"><rect x="5.8" y="2.6" width="8.4" height="14.8" rx="2"/><path d="M9.2 14.8h1.6"/></symbol>
+  <symbol id="i-machine" viewBox="0 0 20 20"><rect x="4" y="3" width="12" height="14" rx="2"/><circle cx="10" cy="11" r="3.400"/><path d="M6.600 5.600h2"/></symbol>
+  <symbol id="i-boite" viewBox="0 0 20 20"><path d="M3.4 6.4L10 3l6.6 3.4v7.2L10 17l-6.6-3.400z"/><path d="M3.4 6.4L10 9.800l6.600-3.400M10 9.800V17"/></symbol>
+  <symbol id="w-min" viewBox="0 0 10 10"><path d="M0 5.5h10"/></symbol>
+  <symbol id="w-max" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.3"/></symbol>
+  <symbol id="w-restore" viewBox="0 0 10 10"><rect x=".5" y="2.5" width="7" height="7" rx="1.2"/><path d="M2.6 2.4V1.7C2.6 1 3.1.5 3.8.5h4.5c.7 0 1.2.5 1.2 1.2v4.5c0 .7-.5 1.2-1.2 1.2h-.7"/></symbol>
+  <symbol id="w-x" viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9"/></symbol>
+</defs></svg>
+<div id="appli" hidden>
+  <aside>
+    <div class="nom drag">PurchaseKeeper</div>
+    <nav id="nav"></nav>
+    <div class="bas" id="bas"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="ecran" hidden></div>
+<div id="messages" role="status"></div>
+<div id="depot"><div><svg><use href="#i-depot"/></svg><b></b><p></p></div></div>
+<div class="ctl" id="ctl">
+  <button><svg><use href="#w-min"/></svg></button><button><svg><use id="w-taille" href="#w-max"/></svg></button><button class="x"><svg><use href="#w-x"/></svg></button>
+</div>
+<script src="js/base.js"></script>
+<script src="js/controles.js"></script>
+<script src="js/fichiers.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/factures.js"></script>
+<script src="js/fiche.js"></script>
+<script src="js/assurance.js"></script>
+<script src="js/reglages.js"></script>
+<script src="js/verrou.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
