@@ -10,6 +10,8 @@
   <a href="https://github.com/TGGSIO/PurchaseKeeper/releases/latest"><img src="docs/images/en/button-mac.svg" height="46" alt="Download for Mac"></a>
 </p>
 
+<p align="center"><a href="https://github.com/TGGSIO/PurchaseKeeper/releases/tag/v3.6.0-rust-beta">Rust version for Windows (beta)</a></p>
+
 <p align="center">
   <a href="https://github.com/TGGSIO/PurchaseKeeper/releases/latest"><img src="https://img.shields.io/github/v/release/TGGSIO/PurchaseKeeper?color=0071e3&amp;style=flat-square&amp;labelColor=3a3a3c&amp;label=version" alt="version"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/_-MIT-0071e3?color=0071e3&amp;style=flat-square&amp;labelColor=3a3a3c&amp;label=license" alt="license MIT"></a>
