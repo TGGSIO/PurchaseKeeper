@@ -435,6 +435,7 @@ tests/                     자동 테스트
 
 후원 여부와 관계없이 PurchaseKeeper는 무료입니다. 도움이 되었다면 개발을 후원할 수 있습니다.
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): GitHub 계정 필요
 - [Ko-fi](https://ko-fi.com/tggsio): 계정 불필요
 
 ## 감사의 말

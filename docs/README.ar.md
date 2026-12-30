@@ -437,6 +437,7 @@ tests/                     اختبارات تلقائية
 
 ‏PurchaseKeeper مجاني، سواء تبرعت أم لا. إذا كان مفيدًا لك، يمكنك دعم تطويره:
 
+- ‏[GitHub Sponsors](https://github.com/sponsors/TGGSIO): بحساب GitHub
 - ‏[Ko-fi](https://ko-fi.com/tggsio): دون حساب
 
 ## شكر وتقدير

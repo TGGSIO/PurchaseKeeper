@@ -435,6 +435,7 @@ Perbaikan terjemahan juga diterima: teksnya belum diperiksa oleh penutur asli.
 
 PurchaseKeeper gratis, baik Anda berdonasi maupun tidak. Jika bermanfaat bagi Anda, Anda dapat mendukung pengembangannya:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): dengan akun GitHub
 - [Ko-fi](https://ko-fi.com/tggsio): tanpa akun
 
 ## Kredit

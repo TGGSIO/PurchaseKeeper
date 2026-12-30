@@ -435,6 +435,7 @@ Gerçek bir faturayı, parolanızı veya kurtarma anahtarınızı asla yayımlam
 
 Bağış yapsanız da yapmasanız da PurchaseKeeper ücretsizdir. İşinize yarıyorsa geliştirilmesine destek olabilirsiniz:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): GitHub hesabıyla
 - [Ko-fi](https://ko-fi.com/tggsio): hesap gerekmez
 
 ## Teşekkürler

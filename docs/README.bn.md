@@ -435,6 +435,7 @@ tests/                     স্বয়ংক্রিয় পরীক্�
 
 আপনি অনুদান দিন বা না দিন, PurchaseKeeper বিনামূল্যে। এটি আপনার কাজে লাগলে এর উন্নয়নে সাহায্য করতে পারেন:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): GitHub অ্যাকাউন্ট দিয়ে
 - [Ko-fi](https://ko-fi.com/tggsio): অ্যাকাউন্ট ছাড়াই
 
 ## কৃতজ্ঞতা

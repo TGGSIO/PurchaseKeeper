@@ -435,6 +435,7 @@ tests/                     การทดสอบอัตโนมัติ
 
 PurchaseKeeper ใช้ได้ฟรี ไม่ว่าคุณจะบริจาคหรือไม่ หากแอปมีประโยชน์กับคุณ คุณสนับสนุนการพัฒนาได้ที่:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): ต้องมีบัญชี GitHub
 - [Ko-fi](https://ko-fi.com/tggsio): ไม่ต้องมีบัญชี
 
 ## เครดิต

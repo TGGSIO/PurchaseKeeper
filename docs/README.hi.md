@@ -435,6 +435,7 @@ tests/                     स्वचालित टेस्ट
 
 PurchaseKeeper मुफ़्त है, चाहे आप दान करें या न करें। अगर यह आपके काम आता है, तो आप इसके विकास में मदद कर सकते हैं:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): GitHub खाते के साथ
 - [Ko-fi](https://ko-fi.com/tggsio): बिना खाते के
 
 ## आभार

@@ -435,6 +435,7 @@ Chúng tôi cũng hoan nghênh việc sửa bản dịch: chưa có người b�
 
 PurchaseKeeper miễn phí, dù bạn có ủng hộ hay không. Nếu ứng dụng hữu ích với bạn, bạn có thể ủng hộ việc phát triển:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): cần tài khoản GitHub
 - [Ko-fi](https://ko-fi.com/tggsio): không cần tài khoản
 
 ## Ghi công

@@ -435,6 +435,7 @@ Marekebisho ya tafsiri yanakaribishwa pia: bado hazijakaguliwa na wazungumzaji a
 
 PurchaseKeeper ni bure, uchangie au usichangie. Ikiwa inakusaidia, unaweza kuunga mkono uendelezaji wake:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): kwa akaunti ya GitHub
 - [Ko-fi](https://ko-fi.com/tggsio): bila akaunti
 
 ## Shukrani

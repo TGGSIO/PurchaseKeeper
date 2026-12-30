@@ -435,6 +435,7 @@ tests/                     தானியங்கிச் சோதனைக�
 
 நீங்கள் நன்கொடை அளித்தாலும் அளிக்காவிட்டாலும் PurchaseKeeper இலவசம். இது உங்களுக்குப் பயன்பட்டால், இதன் உருவாக்கத்தை ஆதரிக்கலாம்:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): GitHub கணக்குடன்
 - [Ko-fi](https://ko-fi.com/tggsio): கணக்கு தேவையில்லை
 
 ## நன்றிகள்

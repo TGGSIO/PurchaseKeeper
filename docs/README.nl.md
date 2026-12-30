@@ -435,6 +435,7 @@ Verbeteringen van de vertalingen zijn ook welkom: ze zijn nog niet nagelezen doo
 
 PurchaseKeeper is gratis, of je nu doneert of niet. Heb je er iets aan, dan kun je de ontwikkeling steunen:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): met een GitHub-account
 - [Ko-fi](https://ko-fi.com/tggsio): zonder account
 
 ## Dankwoord

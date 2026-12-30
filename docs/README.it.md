@@ -435,6 +435,7 @@ Anche le correzioni alle traduzioni sono benvenute: nessun madrelingua le ha anc
 
 PurchaseKeeper è gratuito, che tu faccia una donazione o no. Se ti è utile, puoi sostenerne lo sviluppo:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): con un account GitHub
 - [Ko-fi](https://ko-fi.com/tggsio): senza account
 
 ## Ringraziamenti

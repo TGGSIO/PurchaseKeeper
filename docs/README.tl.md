@@ -435,6 +435,7 @@ Malugod ding tinatanggap ang mga pagwawasto sa salin: hindi pa ito nasusuri ng m
 
 Libre ang PurchaseKeeper, mag-donate ka man o hindi. Kung nakakatulong ito sa iyo, puwede mong suportahan ang pag-develop nito:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): may GitHub account
 - [Ko-fi](https://ko-fi.com/tggsio): hindi kailangan ng account
 
 ## Mga pasasalamat

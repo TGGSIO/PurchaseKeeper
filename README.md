@@ -435,6 +435,7 @@ Corrections to the translations are welcome too: they have not been proofread by
 
 PurchaseKeeper is free, whether you donate or not. If it is useful to you, you can support its development:
 
+- [GitHub Sponsors](https://github.com/sponsors/TGGSIO): with a GitHub account
 - [Ko-fi](https://ko-fi.com/tggsio): no account needed
 
 ## Credits

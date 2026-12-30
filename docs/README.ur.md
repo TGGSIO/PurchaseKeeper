@@ -437,6 +437,7 @@ tests/                     خودکار ٹیسٹ
 
 ‏PurchaseKeeper مفت ہے، چاہے آپ عطیہ دیں یا نہ دیں۔ اگر یہ آپ کے کام آتا ہے تو آپ اس کی تیاری میں مدد کر سکتے ہیں:
 
+- ‏[GitHub Sponsors](https://github.com/sponsors/TGGSIO): GitHub اکاؤنٹ کے ساتھ
 - ‏[Ko-fi](https://ko-fi.com/tggsio): اکاؤنٹ کے بغیر
 
 ## اظہار تشکر
